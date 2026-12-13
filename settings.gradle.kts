@@ -15,5 +15,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "EG Energie"
+rootProject.name = "eg-austria"
 include(":app")
