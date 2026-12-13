@@ -1,0 +1,117 @@
+package com.energiegemeinschaft.viewer.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLDecoder
+
+/**
+ * The portal's e-mail login, done natively:
+ *
+ * 1. [sendLink] – the portal mails a login link (`/login?token=…`, valid ~1 h).
+ * 2. [startSession] – the link token is exchanged for the session cookie `portal.jwtToken`.
+ * 3. [createApiToken] – with that session, a personal read token (`ecapi_…`, 1 year) is created.
+ * 4. [endSession] – the short-lived browser session is closed again.
+ *
+ * Only the personal token is kept; the session cookie never leaves memory.
+ */
+class PortalAuth(private val baseUrl: String = PortalApi.BASE_URL) {
+
+    class LinkInvalid : Exception("Der Anmeldelink ist abgelaufen oder ungültig. Bitte einen neuen Link anfordern.")
+
+    suspend fun sendLink(email: String) {
+        post("/v1/portal/portal-session/send-link", JSONObject().put("email", email.trim()))
+    }
+
+    suspend fun startSession(loginToken: String): String {
+        val r = try {
+            post("/v1/portal/portal-session/start", JSONObject().put("token", loginToken))
+        } catch (e: PortalException) {
+            if (e is PortalException.Unauthorized || e is PortalException.Forbidden || e is PortalException.Http) throw LinkInvalid()
+            throw e
+        }
+        return r.cookies[COOKIE] ?: throw ApiChangedException("Kein Sitzungs-Cookie nach dem Login")
+    }
+
+    suspend fun createApiToken(sessionCookie: String, name: String): String {
+        val r = post("/v1/portal/portal-session/token", JSONObject().put("name", name), sessionCookie)
+        val token = runCatching { JSONObject(r.body).getString("token") }.getOrNull()
+        if (token == null || !token.startsWith("ecapi_")) throw ApiChangedException("Kein Token in der Antwort")
+        return token
+    }
+
+    suspend fun endSession(sessionCookie: String) {
+        runCatching { post("/v1/portal/portal-session/end", null, sessionCookie) }
+    }
+
+    private class Response(val body: String, val cookies: Map<String, String>)
+
+    private suspend fun post(path: String, body: JSONObject?, sessionCookie: String? = null): Response =
+        withContext(Dispatchers.IO) {
+            val conn = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                instanceFollowRedirects = false
+                connectTimeout = 20_000
+                readTimeout = 60_000
+                doOutput = body != null
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", PortalApi.USER_AGENT)
+                if (body != null) setRequestProperty("Content-Type", "application/json")
+                if (sessionCookie != null) setRequestProperty("Cookie", "$COOKIE=$sessionCookie")
+            }
+            try {
+                if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                val status = try {
+                    conn.responseCode
+                } catch (e: IOException) {
+                    throw PortalException.Unavailable("Portal nicht erreichbar (${e.javaClass.simpleName})")
+                }
+                val text = (if (status < 400) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (status !in 200..299) {
+                    val detail = Parser.errorDetail(text)
+                    throw when (status) {
+                        401 -> PortalException.Unauthorized(detail)
+                        403 -> PortalException.Forbidden(detail)
+                        429 -> PortalException.RateLimited()
+                        502, 503, 504 -> PortalException.Unavailable(detail ?: "Portal vorübergehend nicht verfügbar")
+                        else -> PortalException.Http(status, detail)
+                    }
+                }
+                val cookies = conn.headerFields.entries
+                    .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
+                    .flatMap { it.value }
+                    .mapNotNull { parseCookie(it) }
+                    .toMap()
+                Response(text, cookies)
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+    companion object {
+        const val COOKIE = "portal.jwtToken"
+        private val JWT = Regex("""token=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)""")
+
+        /** Finds the login token in a pasted/shared link, also inside wrapped (URL-encoded) links. */
+        fun extractLoginToken(text: String?): String? {
+            if (text.isNullOrBlank() || !text.contains("eg-austria.at", ignoreCase = true) && !text.contains("token=")) return null
+            var t: String = text
+            repeat(3) {
+                JWT.find(t)?.let { return it.groupValues[1] }
+                t = runCatching { URLDecoder.decode(t, "UTF-8") }.getOrDefault(t)
+            }
+            return null
+        }
+
+        internal fun parseCookie(header: String): Pair<String, String>? {
+            val first = header.substringBefore(';')
+            val name = first.substringBefore('=').trim()
+            val value = first.substringAfter('=', "").trim()
+            return if (name.isNotEmpty() && value.isNotEmpty()) name to value else null
+        }
+    }
+}

@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- House with a lightning bolt -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,28 L80,50 L74,50 L74,78 L34,78 L34,50 L28,50 Z" />
+    <path android:fillColor="#FBC02D"
+        android:pathData="M57,46 L46,63 L53,63 L50,74 L62,56 L55,56 Z" />
+</vector>

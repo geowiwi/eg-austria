@@ -1,0 +1,367 @@
+package com.energiegemeinschaft.viewer.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.energiegemeinschaft.viewer.data.Aggregation
+import com.energiegemeinschaft.viewer.data.Analysis
+import com.energiegemeinschaft.viewer.data.DataHealth
+import com.energiegemeinschaft.viewer.data.DayProfile
+import com.energiegemeinschaft.viewer.data.Insights
+import com.energiegemeinschaft.viewer.data.MonthStat
+import com.energiegemeinschaft.viewer.data.TimeWindow
+import com.energiegemeinschaft.viewer.data.VIENNA
+import java.time.LocalDate
+import com.energiegemeinschaft.viewer.data.Csv
+import com.energiegemeinschaft.viewer.data.Direction
+import com.energiegemeinschaft.viewer.data.Member
+import com.energiegemeinschaft.viewer.data.Period
+import com.energiegemeinschaft.viewer.data.PeriodKind
+import com.energiegemeinschaft.viewer.data.PortalAuth
+import com.energiegemeinschaft.viewer.data.PortalException
+import com.energiegemeinschaft.viewer.data.Repository
+import com.energiegemeinschaft.viewer.data.Transaction
+import com.energiegemeinschaft.viewer.widget.WidgetUpdater
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+
+sealed interface Load<out T> {
+    data object Loading : Load<Nothing>
+    data class Ok<T>(val value: T) : Load<T>
+    data class Failed(val message: String, val authProblem: Boolean = false) : Load<Nothing>
+}
+
+enum class SetupStep { EMAIL, LINK_SENT, TOKEN }
+
+data class SetupState(
+    val step: SetupStep = SetupStep.EMAIL,
+    val email: String = "",
+    val busy: Boolean = false,
+    val error: String? = null,
+    val members: List<Member> = emptyList(),
+)
+
+data class UiState(
+    val configured: Boolean,
+    val memberLabel: String? = null,
+    val isDemo: Boolean = false,
+    val setup: SetupState = SetupState(),
+    val period: Period = Period.yesterday(),
+    val direction: Direction = Direction.CONSUMPTION,
+    val analysis: Load<Analysis> = Load.Loading,
+    val transactions: Load<List<Transaction>> = Load.Loading,
+    val message: String? = null,
+    val widgetSide: com.energiegemeinschaft.viewer.data.WidgetSide = com.energiegemeinschaft.viewer.data.WidgetSide.AUTO,
+    /** Null until the Auswertung tab is opened. */
+    val insights: Load<InsightsData>? = null,
+    val supplierCt: Double? = null,
+    val feedInCt: Double? = null,
+    val notifications: Boolean = false,
+    val region: com.energiegemeinschaft.viewer.data.Region = com.energiegemeinschaft.viewer.data.Region.CENTRE,
+)
+
+data class InsightsData(
+    val profile: DayProfile,
+    val window: TimeWindow?,
+    val months: List<MonthStat>,
+    val health: DataHealth,
+    val hasGeneration: Boolean,
+    /** Finest data available (quarter-hour or hourly), last 4 weeks. */
+    val fine: Analysis,
+    /** 15 or 60. */
+    val slotMinutes: Int,
+)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = Repository(app)
+    private val _state = MutableStateFlow(UiState(configured = repo.isConfigured))
+    val state: StateFlow<UiState> = _state
+    private var analysisJob: Job? = null
+    private var pendingToken: String? = null
+    private val auth = PortalAuth()
+
+    private val widgetStore = com.energiegemeinschaft.viewer.widget.WidgetStore(app)
+
+    init {
+        _state.update {
+            it.copy(
+                widgetSide = widgetStore.side,
+                supplierCt = repo.settings.supplierCt,
+                feedInCt = repo.settings.feedInCt,
+                notifications = repo.settings.notifications,
+                region = repo.settings.region,
+            )
+        }
+        if (repo.isConfigured) onConfigured()
+    }
+
+    fun setWidgetSide(side: com.energiegemeinschaft.viewer.data.WidgetSide) {
+        widgetStore.side = side
+        _state.update { it.copy(widgetSide = side) }
+        viewModelScope.launch {
+            com.energiegemeinschaft.viewer.widget.EnergyWidget.refresh(getApplication())
+        }
+    }
+
+    // ---- Setup -------------------------------------------------------------
+
+    fun submitToken(raw: String) {
+        val token = raw.trim().removePrefix("Bearer ").trim()
+        if (token.isEmpty()) return
+        _state.update { it.copy(setup = it.setup.copy(busy = true, error = null)) }
+        viewModelScope.launch {
+            try {
+                val members = repo.members(token)
+                when (members.size) {
+                    0 -> fail("Für diesen Token ist kein Mitglied hinterlegt")
+                    1 -> connect(token, members.single())
+                    else -> {
+                        pendingToken = token
+                        _state.update { it.copy(setup = it.setup.copy(busy = false, members = members)) }
+                    }
+                }
+            } catch (e: Exception) {
+                fail(e.userMessage())
+            }
+        }
+    }
+
+    fun setSetupStep(step: SetupStep) =
+        _state.update { it.copy(setup = it.setup.copy(step = step, error = null, busy = false)) }
+
+    /** Step 1 of the e-mail login: the portal mails a login link. */
+    fun sendLoginLink(email: String) {
+        val mail = email.trim()
+        if (!Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""").matches(mail)) {
+            fail("Bitte eine gültige E-Mail-Adresse eingeben")
+            return
+        }
+        _state.update { it.copy(setup = it.setup.copy(email = mail, busy = true, error = null)) }
+        viewModelScope.launch {
+            try {
+                auth.sendLink(mail)
+                _state.update { it.copy(setup = it.setup.copy(step = SetupStep.LINK_SENT, busy = false)) }
+            } catch (e: Exception) {
+                fail(e.userMessage())
+            }
+        }
+    }
+
+    /**
+     * Step 2: a login link arrived (opened from the mail, shared, or pasted).
+     * Returns false if [text] contains no login link.
+     */
+    fun loginWithLink(text: String?): Boolean {
+        val loginToken = PortalAuth.extractLoginToken(text) ?: return false
+        if (_state.value.configured || _state.value.setup.busy) return true
+        _state.update { it.copy(setup = it.setup.copy(busy = true, error = null)) }
+        viewModelScope.launch {
+            var session: String? = null
+            try {
+                session = auth.startSession(loginToken)
+                val name = "EG Energie Android (${android.os.Build.MODEL})"
+                val token = auth.createApiToken(session, name)
+                submitToken(token)
+            } catch (e: Exception) {
+                _state.update { it.copy(setup = it.setup.copy(step = SetupStep.LINK_SENT)) }
+                fail(e.message?.takeIf { e is PortalAuth.LinkInvalid } ?: e.userMessage())
+            } finally {
+                session?.let { auth.endSession(it) }
+            }
+        }
+        return true
+    }
+
+    fun chooseMember(member: Member) {
+        val token = pendingToken ?: return
+        _state.update { it.copy(setup = it.setup.copy(busy = true, error = null)) }
+        viewModelScope.launch { connect(token, member) }
+    }
+
+    fun startDemo() {
+        repo.startDemo()
+        onConfigured()
+    }
+
+    private suspend fun connect(token: String, member: Member) {
+        try {
+            repo.connect(token, member)
+            pendingToken = null
+            onConfigured()
+        } catch (e: Exception) {
+            fail(e.userMessage())
+        }
+    }
+
+    private fun fail(msg: String) = _state.update { it.copy(setup = it.setup.copy(busy = false, error = msg)) }
+
+    private fun onConfigured() {
+        _state.update {
+            it.copy(
+                configured = true,
+                memberLabel = repo.settings.memberLabel,
+                isDemo = repo.isDemo,
+                setup = SetupState(),
+            )
+        }
+        loadAnalysis()
+        loadTransactions()
+        WidgetUpdater.schedule(getApplication())
+    }
+
+    fun logout() {
+        repo.logout()
+        WidgetUpdater.cancel(getApplication())
+        _state.update {
+            UiState(configured = false, widgetSide = it.widgetSide, supplierCt = it.supplierCt,
+                feedInCt = it.feedInCt, notifications = it.notifications, region = it.region)
+        }
+    }
+
+    // ---- Data --------------------------------------------------------------
+
+    fun setPeriodKind(kind: PeriodKind) = setPeriod(Period(kind, _state.value.period.anchor))
+
+    fun shiftPeriod(steps: Long) {
+        val next = _state.value.period.shift(steps)
+        if (!next.isInFuture()) setPeriod(next)
+    }
+
+    fun setDirection(d: Direction) = _state.update { it.copy(direction = d) }
+
+    private fun setPeriod(p: Period) {
+        _state.update { it.copy(period = p) }
+        loadAnalysis()
+    }
+
+    fun refresh() {
+        loadAnalysis()
+        loadTransactions()
+        if (_state.value.insights != null) loadInsights(force = true)
+    }
+
+    // ---- Auswertung ----------------------------------------------------------
+
+    private var insightsJob: Job? = null
+
+    /** Loads hourly (4 weeks), monthly (2 years) and daily (60 days) data once. */
+    fun loadInsights(force: Boolean = false) {
+        val current = _state.value.insights
+        if (!force && (current is Load.Ok || current is Load.Loading)) return
+        insightsJob?.cancel()
+        _state.update { it.copy(insights = Load.Loading) }
+        insightsJob = viewModelScope.launch {
+            val result = runCatching {
+                val src = repo.source()
+                val today = LocalDate.now(VIENNA)
+                // Quarter hours where the portal has them (exact night boundaries), else hours.
+                val hourly = runCatching { src.range(today.minusDays(28), today, Aggregation.FIFTEEN_MINUTES) }
+                    .getOrNull()?.takeIf { q -> (q.consumption + q.generation).any { (it.total ?: 0.0) > 0.0 } }
+                    ?: src.range(today.minusDays(28), today, Aggregation.HOUR)
+                val monthly = src.range(today.withDayOfMonth(1).minusMonths(23), today, Aggregation.MONTH)
+                val daily = src.range(today.minusDays(60), today, Aggregation.DAY)
+                val profile = Insights.profile(hourly)
+                InsightsData(
+                    profile = profile,
+                    window = Insights.bestWindow(profile.consumption),
+                    months = Insights.months(monthly),
+                    health = Insights.health(daily, today),
+                    hasGeneration = monthly.hasGeneration,
+                    fine = hourly,
+                    slotMinutes = Insights.slotMinutes(hourly.generation + hourly.consumption),
+                )
+            }
+            _state.update { it.copy(insights = result.toLoad()) }
+        }
+    }
+
+    fun setPrices(supplierCt: Double?, feedInCt: Double?) {
+        repo.settings.supplierCt = supplierCt
+        repo.settings.feedInCt = feedInCt
+        _state.update { it.copy(supplierCt = supplierCt, feedInCt = feedInCt) }
+    }
+
+    fun setRegion(region: com.energiegemeinschaft.viewer.data.Region) {
+        repo.settings.region = region
+        _state.update { it.copy(region = region) }
+    }
+
+    fun setNotifications(on: Boolean) {
+        repo.settings.notifications = on
+        _state.update { it.copy(notifications = on) }
+        if (on) WidgetUpdater.schedule(getApplication())
+    }
+
+    private fun loadAnalysis() {
+        analysisJob?.cancel()
+        val period = _state.value.period
+        _state.update { it.copy(analysis = Load.Loading) }
+        analysisJob = viewModelScope.launch {
+            val result = runCatching { repo.source().analysis(period) }
+            _state.update { s ->
+                if (s.period != period) s else s.copy(analysis = result.toLoad())
+            }
+        }
+    }
+
+    private fun loadTransactions() {
+        _state.update { it.copy(transactions = Load.Loading) }
+        viewModelScope.launch {
+            val result = runCatching { repo.source().transactions() }
+            _state.update { it.copy(transactions = result.toLoad()) }
+        }
+    }
+
+    // ---- CSV export --------------------------------------------------------
+
+    fun csvFileName(kind: ExportKind): String {
+        val p = _state.value.period
+        return when (kind) {
+            ExportKind.ANALYSIS -> "energie_${p.start}_${p.end}.csv"
+            ExportKind.TRANSACTIONS -> "abrechnung.csv"
+        }
+    }
+
+    fun writeCsv(kind: ExportKind, uri: Uri) {
+        val s = _state.value
+        val text = when (kind) {
+            ExportKind.ANALYSIS -> (s.analysis as? Load.Ok)?.value?.let(Csv::analysis)
+            ExportKind.TRANSACTIONS -> (s.transactions as? Load.Ok)?.value?.let(Csv::transactions)
+        } ?: return toast("Noch keine Daten geladen")
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openOutputStream(uri)!!.use {
+                        // BOM so Excel detects UTF-8 (umlauts in headers).
+                        it.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+                        it.write(text.toByteArray())
+                    }
+                }.isSuccess
+            }
+            toast(if (ok) "CSV gespeichert" else "Speichern fehlgeschlagen")
+        }
+    }
+
+    fun toast(msg: String?) = _state.update { it.copy(message = msg) }
+
+    private fun <T> Result<T>.toLoad(): Load<T> = fold(
+        onSuccess = { Load.Ok(it) },
+        onFailure = { Load.Failed(it.userMessage(), it is PortalException.Unauthorized) },
+    )
+}
+
+enum class ExportKind { ANALYSIS, TRANSACTIONS }
+
+fun Throwable.userMessage(): String = when (this) {
+    is PortalException -> message ?: "Portal-Fehler"
+    is com.energiegemeinschaft.viewer.data.ApiChangedException ->
+        "Die Portal-Antwort hat sich geändert (${message}). Bitte App aktualisieren."
+    is org.json.JSONException -> "Unerwartetes Datenformat vom Portal"
+    else -> message ?: javaClass.simpleName
+}
