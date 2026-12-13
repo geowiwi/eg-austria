@@ -48,7 +48,7 @@ Die API ist von EG Austria nicht als stabil zugesagt. Feldnamen nach der Home-As
 
 ## Bauen
 
-Kotlin, Jetpack Compose, Glance (Widget), WorkManager. JDK 17–21.
+Kotlin, Jetpack Compose, Glance (Widget), WorkManager; Gradle 9.6, Android Gradle Plugin 9.5. JDK 17–21.
 
 ```bash
 ./gradlew testDebugUnitTest assembleDebug     # Entwicklungsversion „EG Austria Debug“
