@@ -26,7 +26,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="portal.eg-austria.at" android:pathPrefix="/login" />
             </intent-filter>
-            <!-- "Share link" → EG Energie -->
+            <!-- "Share link" → this app -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -1,4 +1,4 @@
-# EG Energie (inoffiziell)
+# EG Austria inoffiziell
 
 Android-App, die die Daten deiner Energiegemeinschaft aus dem Mitgliederportal von EG Austria anzeigt und auswertet – **nur lesend**.
 
@@ -28,7 +28,7 @@ Voraussetzung: Android 8.0 oder neuer.
 
 ## Anmeldung und Datenschutz
 
-- E-Mail-Adresse eingeben, Link aus der Portal-Mail antippen. Die App legt sich damit einen eigenen API-Zugang (`EG Energie Android (Gerät)`, 1 Jahr gültig) an; im Portal jederzeit widerrufbar.
+- E-Mail-Adresse eingeben, Link aus der Portal-Mail antippen. Die App legt sich damit einen eigenen API-Zugang (`EG Austria inoffiziell (Gerät)`, 1 Jahr gültig) an; im Portal jederzeit widerrufbar.
 - Alternativ einen im Portal erstellten API-Token einfügen.
 - Der Zugang wird mit einem Schlüssel aus dem Android Keystore verschlüsselt gespeichert und ist vom Backup ausgenommen.
 - Die App spricht ausschließlich mit `portal.eg-austria.at`: kein eigener Server, kein Tracking, keine Werbung, keine Analyse-Bibliotheken.
@@ -51,7 +51,7 @@ Die API ist von EG Austria nicht als stabil zugesagt. Feldnamen nach der Home-As
 Kotlin, Jetpack Compose, Glance (Widget), WorkManager. JDK 17–21.
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug     # Entwicklungsversion „EG Energie Debug“
+./gradlew testDebugUnitTest assembleDebug     # Entwicklungsversion „EG Austria Debug“
 ./gradlew assembleRelease                     # signiert, wenn keystore.properties vorhanden
 ```
 

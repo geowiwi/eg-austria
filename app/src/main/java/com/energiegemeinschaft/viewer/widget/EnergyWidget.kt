@@ -93,7 +93,7 @@ class EnergyWidget : GlanceAppWidget() {
         ) {
             val m = s?.summary
             if (m == null) {
-                Overline("EG Energie", green)
+                Overline("EG Austria · inoffiziell", green)
                 Spacer(GlanceModifier.height(6.dp))
                 Text(s?.error ?: "App öffnen und anmelden", style = TextStyle(color = text, fontSize = 13.sp))
                 return@Column

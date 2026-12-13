@@ -165,7 +165,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var session: String? = null
             try {
                 session = auth.startSession(loginToken)
-                val name = "EG Energie Android (${android.os.Build.MODEL})"
+                val name = "EG Austria inoffiziell (${android.os.Build.MODEL})"
                 val token = auth.createApiToken(session, name)
                 submitToken(token)
             } catch (e: Exception) {

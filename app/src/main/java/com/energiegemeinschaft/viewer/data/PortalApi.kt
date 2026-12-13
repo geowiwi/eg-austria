@@ -114,7 +114,7 @@ class PortalApi(
 
     companion object {
         const val BASE_URL = "https://portal.eg-austria.at/api"
-        val USER_AGENT = "eg-energie-android/${com.energiegemeinschaft.viewer.BuildConfig.VERSION_NAME} (inoffiziell, nur lesend)"
+        val USER_AGENT = "eg-austria-android/${com.energiegemeinschaft.viewer.BuildConfig.VERSION_NAME} (inoffiziell, nur lesend)"
         private const val MIN_INTERVAL_MS = 1_000L
     }
 }

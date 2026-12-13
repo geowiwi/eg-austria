@@ -12,7 +12,7 @@ android {
 
     defaultConfig {
         // Public ID, must never change after the first release (updates would break).
-        applicationId = "io.github.geowiwi.egenergie"
+        applicationId = "io.github.geowiwi.egaustria"
         minSdk = 26
         targetSdk = 35
         // Raise versionCode with every release, otherwise Android refuses the update.
@@ -37,13 +37,13 @@ android {
         debug {
             // Lets a development build sit next to the released app.
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "EG Energie Debug")
+            resValue("string", "app_name", "EG Austria Debug")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            resValue("string", "app_name", "EG Energie")
+            resValue("string", "app_name", "EG Austria inoffiziell")
             signingConfig = signingConfigs.findByName("release")
         }
     }

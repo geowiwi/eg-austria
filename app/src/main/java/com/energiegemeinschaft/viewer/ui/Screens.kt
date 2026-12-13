@@ -157,7 +157,7 @@ private fun LinkStep(state: SetupState, vm: AppViewModel, readClipboard: () -> S
                     "Tippe in der E-Mail auf den Link – die App öffnet sich und meldet dich an."
                 else
                     "Halte den Link in der E-Mail gedrückt, wähle „Link kopieren“ und komm zurück in die App. " +
-                        "Oder: Link teilen → „EG Energie“.",
+                        "Oder: Link teilen → „EG Austria inoffiziell“.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -432,7 +432,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Widget", fontWeight = FontWeight.SemiBold)
-                Text("Lange auf den Homescreen drücken → Widgets → „EG Energie“. Es zeigt den laufenden Monat bis zum letzten Tag mit Daten (meist 1–2 Tage Verzögerung) samt Vergleich zum Vormonat. Tippen auf die große Zahl wechselt zwischen Bezug und Einspeisung.",
+                Text("Lange auf den Homescreen drücken → Widgets → „EG Austria inoffiziell“. Es zeigt den laufenden Monat bis zum letzten Tag mit Daten (meist 1–2 Tage Verzögerung) samt Vergleich zum Vormonat. Tippen auf die große Zahl wechselt zwischen Bezug und Einspeisung.",
                     style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(4.dp))
                 Text("Anzeige", style = MaterialTheme.typography.labelMedium)
@@ -534,7 +534,7 @@ private fun AppLogo() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         LogoTile()
         Column {
-            Text("EG Energie", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("EG Austria", fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Text("Inoffizielle App fürs Mitgliederportal", style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
