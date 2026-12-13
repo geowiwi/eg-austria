@@ -75,32 +75,45 @@ object DemoSource : EnergySource {
     override suspend fun range(start: LocalDate, end: LocalDate, aggregation: Aggregation): Analysis {
         val today = LocalDate.now(VIENNA)
         val last = minOf(end, today.minusDays(1))
-        val hours = buildList {
+        // Quarter hours, like the portal; values are kWh per quarter hour.
+        val slots = buildList {
             var d = start
             while (!d.isAfter(last)) {
-                for (h in 0 until 24) add(d.atTime(h, 0).atZone(VIENNA))
+                for (q in 0 until 96) add(d.atTime(q / 4, q % 4 * 15).atZone(VIENNA))
                 d = d.plusDays(1)
             }
         }
+        // Deterministic "random" 0..1 per day, so every screen shows the same numbers.
+        fun noise(day: LocalDate, salt: Double): Double {
+            val x = sin(day.toEpochDay() * 12.9898 + salt) * 43758.5453
+            return x - kotlin.math.floor(x)
+        }
         data class H(val cons: Double, val ecIn: Double, val gen: Double, val ecOut: Double)
-        val raw = hours.map { t ->
-            val doy = t.dayOfYear
-            val season = 0.55 + 0.45 * sin((doy - 80) / 365.0 * 2 * PI)
-            val (rise, set) = Sun.times(t.toLocalDate())
-            val mid = t.toInstant().plusSeconds(1800)
+        val raw = slots.map { t ->
+            val day = t.toLocalDate()
+            val season = 0.55 + 0.45 * sin((t.dayOfYear - 80) / 365.0 * 2 * PI)
+            val (rise, set) = Sun.times(day)
+            val mid = t.toInstant().plusSeconds(450)
             val dayPos = (mid.epochSecond - rise.epochSecond).toDouble() / (set.epochSecond - rise.epochSecond)
-            val sun = max(0.0, sin(dayPos * PI)) * (if (dayPos in 0.0..1.0) 1.0 else 0.0) * season * (0.6 + 0.4 * ((doy * 7919) % 10) / 10.0)
-            val cons = 0.25 + (if (t.hour in 6..8 || t.hour in 17..21) 0.55 else 0.1) * (1.3 - season * 0.4)
-            // Battery: sends some energy out in the evening.
-            val battery = if (t.hour in 19..21) 0.4 * season else 0.0
+            val sunny = 0.25 + 0.75 * noise(day, 1.0)                     // cloudy … clear day
+            val sun = if (dayPos in 0.0..1.0) sin(dayPos * PI) * season * sunny else 0.0
+            val weekend = if (day.dayOfWeek.value >= 6) 1.15 else 1.0
+            val usage = (0.85 + 0.3 * noise(day, 2.0)) * weekend
+            val h = t.hour + t.minute / 60.0
+            val cons = (0.25 + (if (h in 6.0..9.0 || h in 17.0..22.0) 0.55 else 0.1) * (1.3 - season * 0.4)) * usage
+            // Battery: feeds some energy in the evening after sunny days.
+            val battery = if (t.hour in 19..21) 0.4 * season * sunny else 0.0
             val gen = 5.5 * sun + battery
-            val ecIn = if (gen < cons) (cons - gen) * 0.3 * (1 - season * 0.5) else 0.0
-            val ecOut = if (battery > 0) battery * (0.7 + 0.1 * (t.hour % 3)) else if (gen > cons) (gen - cons) * 0.35 else 0.0
-            t to H(cons, ecIn, gen, ecOut)
+            val community = 0.2 + 0.25 * noise(day, 3.0)                  // how much the others need
+            val ecIn = if (gen < cons) (cons - gen) * (0.15 + 0.6 * community) * (1 - season * 0.5) else 0.0
+            val ecOut = if (battery > 0) battery * (0.6 + 0.1 * (t.hour % 3) + 0.2 * community)
+                else if (gen > cons) (gen - cons) * community * 1.4 else 0.0
+            t to H(cons / 4, ecIn / 4, gen / 4, ecOut / 4)
         }
         val buckets = raw.groupBy { (t, _) ->
             when (aggregation) {
-                Aggregation.HOUR, Aggregation.FIFTEEN_MINUTES -> t
+                Aggregation.FIFTEEN_MINUTES -> t
+                Aggregation.HOUR -> t.truncatedTo(ChronoUnit.HOURS)
                 Aggregation.DAY, Aggregation.WEEK -> t.truncatedTo(ChronoUnit.DAYS)
                 Aggregation.MONTH -> t.toLocalDate().withDayOfMonth(1).atStartOfDay(VIENNA)
             }

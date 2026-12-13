@@ -19,6 +19,24 @@ Android-App, die die Daten deiner Energiegemeinschaft aus dem Mitgliederportal v
 - **CSV-Export** (Excel-tauglich: `;`, Dezimalkomma, UTF-8)
 - **Demo-Modus** zum Ausprobieren ohne Konto
 
+## Screenshots
+
+Aufgenommen im Demo-Modus, keine echten Daten.
+
+<p>
+  <img src="docs/screenshots/energie.png" width="240" alt="Energie: Monatsübersicht mit Anteil aus der Gemeinschaft">
+  <img src="docs/screenshots/typischer-tag.png" width="240" alt="Auswertung: typischer Tag und beste Uhrzeit">
+  <img src="docs/screenshots/ersparnis.png" width="240" alt="Auswertung: Ersparnis mit eigenen Tarifen">
+</p>
+<p>
+  <img src="docs/screenshots/nachteinspeisung.png" width="240" alt="Auswertung: Nachteinspeisung aus dem Speicher">
+  <img src="docs/screenshots/trend.png" width="240" alt="Auswertung: 12-Monats-Trend und Datenqualität">
+  <img src="docs/screenshots/geld.png" width="240" alt="Geld: Abrechnungsbuchungen">
+</p>
+<p>
+  <img src="docs/screenshots/widget.png" width="320" alt="Widget für den Startbildschirm">
+</p>
+
 ## Installation
 
 APK aus den [Releases](../../releases) laden und öffnen; Android fragt einmal nach „Unbekannte Apps installieren“.
