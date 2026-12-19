@@ -142,18 +142,23 @@ class PortalAuth(private val baseUrl: String = PortalApi.BASE_URL) {
     companion object {
         const val COOKIE = "portal.jwtToken"
         private val PORTAL_LINK = Regex("""https?://portal\.eg-austria\.at/[^\s"'<>]*""", RegexOption.IGNORE_CASE)
+        /** Current links: `/login#t=…` (token in the fragment, never sent to a server). */
+        private val FRAGMENT_TOKEN = Regex("""#(?:[^#\s"'<>]*?&)?(?:t|token)=([^&#\s"'<>]+)""")
+        /** Links mailed before that: `/login?token=…`. */
         private val TOKEN_PARAM = Regex("""[?&]token=([^&#\s"'<>]+)""")
 
         /**
          * Finds the login token in a pasted/shared link, also inside wrapped (URL-encoded) links.
-         * The portal takes the `token` parameter as it is, so no particular format is assumed.
+         * Like the portal, it takes the fragment's `t` first, then the query's `token`, as they are:
+         * no particular token format is assumed.
          */
         fun extractLoginToken(text: String?): String? {
             if (text.isNullOrBlank()) return null
             var t: String = text
             repeat(3) {
                 for (m in PORTAL_LINK.findAll(t)) {
-                    val raw = TOKEN_PARAM.find(m.value)?.groupValues?.get(1) ?: continue
+                    val raw = (FRAGMENT_TOKEN.find(m.value) ?: TOKEN_PARAM.find(m.value))
+                        ?.groupValues?.get(1) ?: continue
                     val token = runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw).trim()
                     if (token.length >= 16) return token
                 }

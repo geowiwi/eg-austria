@@ -24,6 +24,13 @@ class PortalAuthTest {
         assertNull(PortalAuth.extractLoginToken("https://tracker.example.com/click?token=abcdefghijklmnopqrstuvwxyz"))
     }
 
+    @Test fun token_in_fragment() {
+        assertEquals("Ab3_xY9-kLmN0pQrS7tU", PortalAuth.extractLoginToken("https://portal.eg-austria.at/login#t=Ab3_xY9-kLmN0pQrS7tU"))
+        assertEquals("Ab3_xY9-kLmN0pQrS7tU", PortalAuth.extractLoginToken("Hier anmelden: https://portal.eg-austria.at/login?login_hint=a%40b.at#x=1&t=Ab3_xY9-kLmN0pQrS7tU\nDanke"))
+        assertEquals("abc/def=ghijklmnop12", PortalAuth.extractLoginToken("https%3A%2F%2Fportal.eg-austria.at%2Flogin%23t%3Dabc%252Fdef%253Dghijklmnop12"))
+        assertNull(PortalAuth.extractLoginToken("https://portal.eg-austria.at/login#tab=abcdefghijklmnopqrstuvwxyz"))
+    }
+
     @Test fun link_in_html() =
         assertEquals(jwt, PortalAuth.extractLoginToken(
             "<meta http-equiv=\"refresh\" content=\"0;url=https://portal.eg-austria.at/login?token=$jwt\">"))

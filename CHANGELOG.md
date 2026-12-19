@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.3
+
+- Anmeldelinks im neuen Format des Portals (`/login#t=…`) werden erkannt. Das war die Ursache für „Kein Anmeldelink erkannt (erhalten: https://portal.eg-austria.at/login)“. Ältere Links mit `?token=` funktionieren weiter.
+
 ## 1.0.2
 
 - Anmeldelink: Das Token wird in jedem Format erkannt, nicht nur als JWT (wie im Portal selbst). Wahrscheinliche Ursache für „App beginnt nach dem Teilen wieder von vorne“
