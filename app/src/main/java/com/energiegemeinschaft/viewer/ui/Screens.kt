@@ -140,7 +140,8 @@ private fun EmailStep(state: SetupState, vm: AppViewModel) {
 private fun LinkStep(state: SetupState, vm: AppViewModel, readClipboard: () -> String?) {
     val context = androidx.compose.ui.platform.LocalContext.current
     Heading("Schau in dein Postfach")
-    Text("Wir haben einen Anmeldelink an ${state.email} geschickt. Er ist etwa 1 Stunde gültig.",
+    Text((if (state.email.isBlank()) "Der Anmeldelink aus der Portal-Mail" else "Wir haben einen Anmeldelink an ${state.email} geschickt. Er") +
+        " ist etwa 1 Stunde gültig.",
         style = MaterialTheme.typography.bodyMedium)
     if (state.busy) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -164,7 +165,8 @@ private fun LinkStep(state: SetupState, vm: AppViewModel, readClipboard: () -> S
         }
     }
     BusyButton("Kopierten Link verwenden", false) {
-        if (!vm.loginWithLink(readClipboard())) vm.toast("In der Zwischenablage ist kein Anmeldelink")
+        val clip = readClipboard()
+        if (clip.isNullOrBlank()) vm.toast("Die Zwischenablage ist leer") else vm.loginWithSharedLink(clip)
     }
     if (!LinkHandling.opensInApp(context) && LinkHandling.canConfigure()) {
         OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { LinkHandling.openSettings(context) }, modifier = Modifier.fillMaxWidth()) {

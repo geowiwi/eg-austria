@@ -24,6 +24,14 @@ class PortalAuthTest {
         assertNull(PortalAuth.extractLoginToken("https://portal.eg-austria.at/home"))
     }
 
+    @Test fun first_url_and_safe_description() {
+        val shared = "Anmelden bei EG Austria: https://click.example.com/ls/click?upn=abc123&x=1."
+        assertEquals("https://click.example.com/ls/click?upn=abc123&x=1", PortalAuth.firstUrl(shared))
+        assertEquals("https://click.example.com/ls/click", PortalAuth.describe(shared))
+        assertEquals("https://portal.eg-austria.at/login", PortalAuth.describe("https://portal.eg-austria.at/login?token=$jwt"))
+        assertNull(PortalAuth.firstUrl("kein Link"))
+    }
+
     @Test fun cookie_header() {
         assertEquals("portal.jwtToken" to "abc.def", PortalAuth.parseCookie("portal.jwtToken=abc.def; Path=/; HttpOnly; Secure"))
         assertNull(PortalAuth.parseCookie("portal.jwtToken=; Max-Age=0"))

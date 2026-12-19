@@ -46,9 +46,7 @@ class MainActivity : ComponentActivity() {
     /** Login link opened from the mail or shared to the app. */
     private fun handleLink(intent: android.content.Intent?) {
         val text = intent?.dataString ?: intent?.getStringExtra(android.content.Intent.EXTRA_TEXT) ?: return
-        if (!vm.loginWithLink(text) && intent?.action == android.content.Intent.ACTION_SEND) {
-            vm.toast("Kein Anmeldelink erkannt")
-        }
+        if (intent?.action == android.content.Intent.ACTION_SEND) vm.loginWithSharedLink(text) else vm.loginWithLink(text)
     }
 }
 

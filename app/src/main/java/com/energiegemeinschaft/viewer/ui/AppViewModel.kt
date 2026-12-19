@@ -159,8 +159,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun loginWithLink(text: String?): Boolean {
         val loginToken = PortalAuth.extractLoginToken(text) ?: return false
-        if (_state.value.configured || _state.value.setup.busy) return true
+        startLogin(loginToken)
+        return true
+    }
+
+    /**
+     * A link the user shared or chose explicitly: like [loginWithLink], but also follows
+     * redirects (click tracking in the mail) and says why nothing happened.
+     */
+    fun loginWithSharedLink(text: String?) {
+        if (loginWithLink(text)) return
+        val url = PortalAuth.firstUrl(text)
+        if (url == null || url.contains("eg-austria.at", ignoreCase = true)) {
+            showNoLink(text); return
+        }
         _state.update { it.copy(setup = it.setup.copy(busy = true, error = null)) }
+        viewModelScope.launch {
+            val token = runCatching { auth.resolveLoginToken(url) }.getOrNull()
+            _state.update { it.copy(setup = it.setup.copy(busy = false)) }
+            if (token != null) startLogin(token) else showNoLink(text)
+        }
+    }
+
+    private fun showNoLink(text: String?) {
+        if (_state.value.configured) { toast("Kein Anmeldelink erkannt"); return }
+        val got = PortalAuth.describe(text)
+        fail("Kein Anmeldelink erkannt" + (got?.let { " (erhalten: $it)" } ?: "") +
+            ". Bitte den Link direkt aus der E-Mail teilen oder kopieren, nicht die Seite, die sich danach im Browser öffnet.")
+    }
+
+    private fun startLogin(loginToken: String) {
+        val s = _state.value
+        if (s.setup.busy && !s.configured) return
+        if (s.configured) {
+            if (!s.isDemo) { toast("Du bist bereits angemeldet. Zum Wechseln zuerst abmelden."); return }
+            logout()   // leave demo mode, log in for real
+        }
+        _state.update { it.copy(setup = it.setup.copy(busy = true, error = null, step = SetupStep.LINK_SENT)) }
         viewModelScope.launch {
             var session: String? = null
             try {
@@ -175,7 +210,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 session?.let { auth.endSession(it) }
             }
         }
-        return true
     }
 
     fun chooseMember(member: Member) {

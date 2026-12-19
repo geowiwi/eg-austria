@@ -47,6 +47,35 @@ class PortalAuth(private val baseUrl: String = PortalApi.BASE_URL) {
         runCatching { post("/v1/portal/portal-session/end", null, sessionCookie) }
     }
 
+    /**
+     * For a shared link without token: follows redirects (e.g. click tracking of the mail service)
+     * until a portal login link appears. Only https, no cookies, at most [MAX_HOPS] steps.
+     */
+    suspend fun resolveLoginToken(text: String?): String? = withContext(Dispatchers.IO) {
+        var url = firstUrl(text) ?: return@withContext null
+        repeat(MAX_HOPS) {
+            extractLoginToken(url)?.let { return@withContext it }
+            val u = runCatching { URL(url) }.getOrNull() ?: return@withContext null
+            if (u.protocol != "https") return@withContext null
+            val conn = (u.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                setRequestProperty("User-Agent", PortalApi.USER_AGENT)
+            }
+            try {
+                val status = runCatching { conn.responseCode }.getOrNull() ?: return@withContext null
+                val next = conn.getHeaderField("Location")
+                if (status !in 300..399 || next.isNullOrBlank()) return@withContext null
+                url = URL(u, next).toString()
+            } finally {
+                conn.disconnect()
+            }
+        }
+        extractLoginToken(url)
+    }
+
     private class Response(val body: String, val cookies: Map<String, String>)
 
     private suspend fun post(path: String, body: JSONObject?, sessionCookie: String? = null): Response =
@@ -106,6 +135,15 @@ class PortalAuth(private val baseUrl: String = PortalApi.BASE_URL) {
             }
             return null
         }
+
+        private const val MAX_HOPS = 6
+        private val URL_RE = Regex("""https?://[^\s<>"']+""")
+
+        /** First web address in [text], or null. */
+        fun firstUrl(text: String?): String? = text?.let { URL_RE.find(it)?.value?.trimEnd('.', ',', ')', ']') }
+
+        /** Address without query and fragment, safe to show (no token). */
+        fun describe(text: String?): String? = firstUrl(text)?.substringBefore('?')?.substringBefore('#')?.take(80)
 
         internal fun parseCookie(header: String): Pair<String, String>? {
             val first = header.substringBefore(';')

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.0.1
+
+- Anmeldelink teilen: Weitergeleitete Links (z. B. Klick-Tracking im Mailprogramm) werden jetzt aufgelöst
+- Klare Meldung, wenn statt des Links aus der Mail eine andere Seite geteilt wurde, mit der erhaltenen Adresse
+- Ein geteilter Anmeldelink beendet den Demo-Modus und meldet an, statt ignoriert zu werden
+- Demo-Modus mit Viertelstundenwerten und abwechslungsreicheren Tagen
+
 ## 1.0.0 – erste Veröffentlichung
 
 - Anmeldung per E-Mail-Link aus dem Portal oder mit API-Token
