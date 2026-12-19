@@ -2,7 +2,7 @@
 
 ## 1.0.2
 
-- Anmeldelink: Das Token wird in jedem Format erkannt, nicht nur als JWT (wie im Portal selbst). Behebt „App beginnt nach dem Teilen wieder von vorne“
+- Anmeldelink: Das Token wird in jedem Format erkannt, nicht nur als JWT (wie im Portal selbst). Wahrscheinliche Ursache für „App beginnt nach dem Teilen wieder von vorne“
 - Fehlermeldungen bei der Anmeldung stehen jetzt ganz oben und sind auch auf kleinen Bildschirmen ohne Scrollen sichtbar
 - Teilen in die App öffnet die laufende App, die Anmeldung geht dort weiter, statt neu zu beginnen
 - Weiterleitungen über http und Weiterleitungsseiten (Meta-Refresh) werden ebenfalls aufgelöst
