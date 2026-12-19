@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.NavigationBar
@@ -84,14 +85,17 @@ private fun App(vm: AppViewModel) {
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding)) {
-            if (!state.configured) {
-                SetupScreen(state.setup, vm)
-            } else when (Tab.entries[tab]) {
-                Tab.ENERGY -> EnergyScreen(state, vm) { export(ExportKind.ANALYSIS) }
-                Tab.INSIGHTS -> InsightsScreen(state, vm)
-                Tab.MONEY ->MoneyScreen(state, vm) { export(ExportKind.TRANSACTIONS) }
-                Tab.SETTINGS -> SettingsScreen(state, vm)
+        Column(Modifier.padding(padding)) {
+            state.update?.let { UpdateBanner(it, onInstall = vm::installUpdate, onLater = vm::dismissUpdate) }
+            Box(Modifier.weight(1f)) {
+                if (!state.configured) {
+                    SetupScreen(state.setup, vm)
+                } else when (Tab.entries[tab]) {
+                    Tab.ENERGY -> EnergyScreen(state, vm) { export(ExportKind.ANALYSIS) }
+                    Tab.INSIGHTS -> InsightsScreen(state, vm)
+                    Tab.MONEY ->MoneyScreen(state, vm) { export(ExportKind.TRANSACTIONS) }
+                    Tab.SETTINGS -> SettingsScreen(state, vm)
+                }
             }
         }
     }

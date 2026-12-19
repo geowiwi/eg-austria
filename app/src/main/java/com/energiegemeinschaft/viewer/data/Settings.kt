@@ -76,9 +76,33 @@ class Settings(context: Context) {
         get() = prefs.getString(KEY_GAP_NOTIFIED, null)
         set(value) = prefs.edit().putString(KEY_GAP_NOTIFIED, value).apply()
 
+    /** Check GitHub for new versions of the app. */
+    var updateCheck: Boolean
+        get() = prefs.getBoolean(KEY_UPDATE_CHECK, true)
+        set(value) = prefs.edit().putBoolean(KEY_UPDATE_CHECK, value).apply()
+
+    var lastUpdateCheck: Long
+        get() = prefs.getLong(KEY_UPDATE_LAST, 0)
+        set(value) = prefs.edit().putLong(KEY_UPDATE_LAST, value).apply()
+
+    /** Newest release seen (JSON), so the hint shows without network. */
+    var latestRelease: String?
+        get() = prefs.getString(KEY_UPDATE_RELEASE, null)
+        set(value) = prefs.edit().putString(KEY_UPDATE_RELEASE, value).apply()
+
+    /** Version the user dismissed with "Später", and the one already announced by notification. */
+    var updateDismissed: String?
+        get() = prefs.getString(KEY_UPDATE_DISMISSED, null)
+        set(value) = prefs.edit().putString(KEY_UPDATE_DISMISSED, value).apply()
+
+    var updateNotified: String?
+        get() = prefs.getString(KEY_UPDATE_NOTIFIED, null)
+        set(value) = prefs.edit().putString(KEY_UPDATE_NOTIFIED, value).apply()
+
     /** Removes the login; prices and notification choice stay. */
     fun clear() {
-        val keep = listOf(KEY_SUPPLIER_CT, KEY_FEED_IN_CT, KEY_NOTIFY, KEY_REGION)
+        val keep = listOf(KEY_SUPPLIER_CT, KEY_FEED_IN_CT, KEY_NOTIFY, KEY_REGION, KEY_UPDATE_CHECK, KEY_UPDATE_LAST,
+            KEY_UPDATE_RELEASE, KEY_UPDATE_DISMISSED, KEY_UPDATE_NOTIFIED)
         prefs.edit().apply { prefs.all.keys.filter { it !in keep }.forEach(::remove) }.apply()
     }
 
@@ -127,5 +151,10 @@ class Settings(context: Context) {
         const val KEY_REGION = "region"
         const val KEY_LAST_TX = "last_tx"
         const val KEY_GAP_NOTIFIED = "gap_notified"
+        const val KEY_UPDATE_CHECK = "update_check"
+        const val KEY_UPDATE_LAST = "update_last"
+        const val KEY_UPDATE_RELEASE = "update_release"
+        const val KEY_UPDATE_DISMISSED = "update_dismissed"
+        const val KEY_UPDATE_NOTIFIED = "update_notified"
     }
 }

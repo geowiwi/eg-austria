@@ -17,6 +17,8 @@ import com.energiegemeinschaft.viewer.data.Insights
 import com.energiegemeinschaft.viewer.data.Settings
 import com.energiegemeinschaft.viewer.data.Transaction
 import com.energiegemeinschaft.viewer.ui.MainActivity
+import com.energiegemeinschaft.viewer.update.Release
+import com.energiegemeinschaft.viewer.update.Updater
 import com.energiegemeinschaft.viewer.ui.eur
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -27,6 +29,23 @@ object Notifier {
     private const val CHANNEL = "eg-hinweise"
     private const val ID_GAP = 1
     private const val ID_BILL = 2
+    private const val ID_UPDATE = 3
+    private const val UPDATE_INTERVAL_MS = 12 * 60 * 60 * 1000L
+
+    /** Looks for a new app version (at most twice a day) and announces each version once. */
+    suspend fun checkUpdate(context: Context, settings: Settings) {
+        if (!settings.updateCheck) return
+        if (System.currentTimeMillis() - settings.lastUpdateCheck > UPDATE_INTERVAL_MS) {
+            val release = runCatching { Updater.latest() }.getOrElse { return }
+            settings.lastUpdateCheck = System.currentTimeMillis()
+            settings.latestRelease = release?.toJson()
+        }
+        val r = Release.fromJson(settings.latestRelease) ?: return
+        if (!Updater.isNewer(r.version) || settings.updateNotified == r.version || settings.updateDismissed == r.version) return
+        if (!settings.notifications || !allowed(context)) return
+        show(context, ID_UPDATE, "Update verfügbar: Version ${r.version}", "Zum Installieren die App öffnen.")
+        settings.updateNotified = r.version
+    }
 
     fun allowed(context: Context): Boolean =
         (Build.VERSION.SDK_INT < 33 ||
@@ -60,7 +79,7 @@ object Notifier {
     private fun show(context: Context, id: Int, title: String, text: String) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Hinweise", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Fehlende Daten vom Netzbetreiber, neue Abrechnungen"
+            description = "Fehlende Daten vom Netzbetreiber, neue Abrechnungen, App-Updates"
         })
         val open = PendingIntent.getActivity(
             context, id, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

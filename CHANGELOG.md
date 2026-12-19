@@ -2,6 +2,7 @@
 
 ## 1.0.1
 
+- Updates in der App: neue Versionen auf GitHub werden angezeigt (auf Wunsch auch als Benachrichtigung) und nach Bestätigung installiert; die APK wird vorher auf denselben Signaturschlüssel geprüft. Abschaltbar unter Einstellungen.
 - Anmeldelink teilen: Weitergeleitete Links (z. B. Klick-Tracking im Mailprogramm) werden jetzt aufgelöst
 - Klare Meldung, wenn statt des Links aus der Mail eine andere Seite geteilt wurde, mit der erhaltenen Adresse
 - Ein geteilter Anmeldelink beendet den Demo-Modus und meldet an, statt ignoriert zu werden

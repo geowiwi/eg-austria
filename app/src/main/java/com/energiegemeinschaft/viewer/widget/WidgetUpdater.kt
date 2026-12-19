@@ -98,6 +98,7 @@ class WidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val ctx = applicationContext
         val repo = Repository(ctx)
         val store = WidgetStore(ctx)
+        runCatching { Notifier.checkUpdate(ctx, repo.settings) }
         if (!repo.isConfigured) {
             store.clear()
             EnergyWidget.refresh(ctx)

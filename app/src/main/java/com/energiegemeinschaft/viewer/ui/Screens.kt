@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -423,7 +424,7 @@ private fun TransactionList(list: List<Transaction>, onExport: () -> Unit) {
 fun SettingsScreen(state: UiState, vm: AppViewModel) {
     var confirm by remember { mutableStateOf(false) }
     val uri = LocalUriHandler.current
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text("Verbunden als", style = MaterialTheme.typography.labelMedium)
@@ -451,6 +452,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel) {
             }
         }
         NotificationsCard(state.notifications, vm::setNotifications)
+        UpdatesCard(state.updateCheck, vm::setUpdateCheck, vm::checkForUpdate)
         OutlinedButton(shape = MaterialTheme.shapes.small, onClick = vm::refresh, modifier = Modifier.fillMaxWidth()) { Text("Daten neu laden") }
         OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { uri.openUri("https://portal.eg-austria.at") }, modifier = Modifier.fillMaxWidth()) { Text("Portal im Browser öffnen") }
         if (!confirm) {
@@ -462,9 +464,61 @@ fun SettingsScreen(state: UiState, vm: AppViewModel) {
                 TextButton(onClick = { confirm = false }) { Text("Abbrechen") }
             }
         }
-        Spacer(Modifier.weight(1f))
-        Text("Inoffizielle App, nicht mit EG Austria verbunden. Daten: Mitgliederportal, nur lesend.",
+        Spacer(Modifier.height(8.dp))
+        Text("Inoffizielle App, nicht mit EG Austria verbunden. Daten: Mitgliederportal, nur lesend. " +
+            "Version ${com.energiegemeinschaft.viewer.BuildConfig.VERSION_NAME}.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun UpdatesCard(enabled: Boolean, onChange: (Boolean) -> Unit, onCheckNow: () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Nach Updates suchen", fontWeight = FontWeight.SemiBold)
+                    Text("Fragt etwa zweimal täglich bei GitHub nach einer neuen Version. Installiert wird erst, " +
+                        "wenn du es bestätigst. Mit eingeschalteten Benachrichtigungen kommt auch eine Benachrichtigung.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                androidx.compose.material3.Switch(checked = enabled, onCheckedChange = onChange)
+            }
+            TextButton(onClick = onCheckNow) { Text("Jetzt prüfen") }
+        }
+    }
+}
+
+/** Shown above every screen while a newer version is available. */
+@Composable
+fun UpdateBanner(u: UpdateUi, onInstall: () -> Unit, onLater: () -> Unit) {
+    var showNotes by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(
+            Modifier.background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Version ${u.release.version} verfügbar", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            val notes = u.release.notes.lineSequence().map { it.trim() }
+                .filter { it.startsWith("- ") || it.startsWith("* ") }.map { "• " + it.drop(2) }.take(6).joinToString("\n")
+            if (notes.isNotBlank()) {
+                if (showNotes) Text(notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                else TextButton(onClick = { showNotes = true }, contentPadding = PaddingValues(0.dp)) { Text("Was ist neu?") }
+            }
+            u.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            if (u.downloading) {
+                if (u.progress >= 0f) androidx.compose.material3.LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth())
+                else androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Wird geladen …", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(shape = MaterialTheme.shapes.small, onClick = onInstall) { Text(if (u.error == null) "Installieren" else "Nochmal versuchen") }
+                    TextButton(onClick = onLater) { Text("Später") }
+                }
+                Text("Android fragt beim ersten Mal, ob diese App Updates installieren darf.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
     }
 }
 

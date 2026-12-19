@@ -15,7 +15,8 @@ Android-App, die die Daten deiner Energiegemeinschaft aus dem Mitgliederportal v
   - *Datenqualität:* Verzögerung, fehlende Tage, vorläufige Werte des Netzbetreibers
 - **Geld:** Buchungen aus der Abrechnung
 - **Widget:** laufender Monat bis zum letzten Tag mit Daten, Vergleich zum Vormonat, Bezug/Einspeisung per Tippen umschaltbar, beste Uhrzeit
-- **Benachrichtigungen** (optional): neue Abrechnung, mehrere Tage ohne Daten
+- **Benachrichtigungen** (optional): neue Abrechnung, mehrere Tage ohne Daten, neue App-Version
+- **Updates** aus den GitHub-Releases, mit Bestätigung installieren
 - **CSV-Export** (Excel-tauglich: `;`, Dezimalkomma, UTF-8)
 - **Demo-Modus** zum Ausprobieren ohne Konto
 
@@ -40,7 +41,7 @@ Aufgenommen im Demo-Modus, keine echten Daten.
 ## Installation
 
 APK aus den [Releases](../../releases) laden und öffnen; Android fragt einmal nach „Unbekannte Apps installieren“.
-Updates automatisch: [Obtainium](https://github.com/ImranR98/Obtainium) mit der Adresse dieses Repos.
+Updates: Ab 1.0.1 zeigt die App neue Versionen selbst an und installiert sie nach Bestätigung (abschaltbar unter Einstellungen → „Nach Updates suchen“; vorher wird geprüft, dass die APK mit demselben Schlüssel signiert ist). Alternativ [Obtainium](https://github.com/ImranR98/Obtainium) mit der Adresse dieses Repos.
 
 Voraussetzung: Android 8.0 oder neuer.
 
@@ -49,7 +50,7 @@ Voraussetzung: Android 8.0 oder neuer.
 - E-Mail-Adresse eingeben, Link aus der Portal-Mail antippen. Die App legt sich damit einen eigenen API-Zugang (`EG Austria inoffiziell (Gerät)`, 1 Jahr gültig) an; im Portal jederzeit widerrufbar.
 - Alternativ einen im Portal erstellten API-Token einfügen.
 - Der Zugang wird mit einem Schlüssel aus dem Android Keystore verschlüsselt gespeichert und ist vom Backup ausgenommen.
-- Die App spricht ausschließlich mit `portal.eg-austria.at`: kein eigener Server, kein Tracking, keine Werbung, keine Analyse-Bibliotheken.
+- Die App spricht mit `portal.eg-austria.at` und, für die Update-Prüfung, mit GitHub (`api.github.com`, Download über `github.com`). Kein eigener Server, kein Tracking, keine Werbung, keine Analyse-Bibliotheken.
 - Höchstens eine Anfrage pro Sekunde; das Widget aktualisiert etwa alle 6 Stunden.
 
 ## Verwendete Endpunkte (`https://portal.eg-austria.at/api`)

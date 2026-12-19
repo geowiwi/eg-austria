@@ -64,6 +64,17 @@ data class UiState(
     val feedInCt: Double? = null,
     val notifications: Boolean = false,
     val region: com.energiegemeinschaft.viewer.data.Region = com.energiegemeinschaft.viewer.data.Region.CENTRE,
+    val updateCheck: Boolean = true,
+    /** A newer version on GitHub that the user has not dismissed. */
+    val update: UpdateUi? = null,
+)
+
+data class UpdateUi(
+    val release: com.energiegemeinschaft.viewer.update.Release,
+    val downloading: Boolean = false,
+    /** 0..1, or negative while the size is unknown. */
+    val progress: Float = 0f,
+    val error: String? = null,
 )
 
 data class InsightsData(
@@ -77,6 +88,8 @@ data class InsightsData(
     /** 15 or 60. */
     val slotMinutes: Int,
 )
+
+private const val UPDATE_INTERVAL_MS = 12 * 60 * 60 * 1000L
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(app)
@@ -96,9 +109,71 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 feedInCt = repo.settings.feedInCt,
                 notifications = repo.settings.notifications,
                 region = repo.settings.region,
+                updateCheck = repo.settings.updateCheck,
             )
         }
         if (repo.isConfigured) onConfigured()
+        showCachedUpdate()
+        if (repo.settings.updateCheck && System.currentTimeMillis() - repo.settings.lastUpdateCheck > UPDATE_INTERVAL_MS) {
+            checkForUpdate(manual = false)
+        }
+    }
+
+    // ---- App updates -------------------------------------------------------
+
+    private fun showCachedUpdate() {
+        val r = com.energiegemeinschaft.viewer.update.Release.fromJson(repo.settings.latestRelease)
+        val show = r != null && com.energiegemeinschaft.viewer.update.Updater.isNewer(r.version) &&
+            repo.settings.updateDismissed != r.version
+        _state.update { s -> s.copy(update = if (show) s.update?.takeIf { it.release == r } ?: UpdateUi(r!!) else null) }
+    }
+
+    fun checkForUpdate(manual: Boolean = true) {
+        viewModelScope.launch {
+            val r = runCatching { com.energiegemeinschaft.viewer.update.Updater.latest() }
+            r.onSuccess { release ->
+                repo.settings.lastUpdateCheck = System.currentTimeMillis()
+                repo.settings.latestRelease = release?.toJson()
+                if (manual) repo.settings.updateDismissed = null
+                showCachedUpdate()
+                if (manual && _state.value.update == null) toast("Du hast die neueste Version (${com.energiegemeinschaft.viewer.BuildConfig.VERSION_NAME}).")
+            }.onFailure { if (manual) toast("Prüfen auf Updates fehlgeschlagen: ${it.userMessage()}") }
+        }
+    }
+
+    fun setUpdateCheck(on: Boolean) {
+        repo.settings.updateCheck = on
+        _state.update { it.copy(updateCheck = on, update = if (on) it.update else null) }
+        if (on) checkForUpdate(manual = false)
+    }
+
+    fun dismissUpdate() {
+        val u = _state.value.update ?: return
+        repo.settings.updateDismissed = u.release.version
+        _state.update { it.copy(update = null) }
+    }
+
+    fun installUpdate() {
+        val u = _state.value.update ?: return
+        if (u.downloading) return
+        val app = getApplication<Application>()
+        fun set(f: (UpdateUi) -> UpdateUi) = _state.update { s -> s.copy(update = s.update?.let(f)) }
+        set { it.copy(downloading = true, progress = 0f, error = null) }
+        viewModelScope.launch {
+            try {
+                val file = com.energiegemeinschaft.viewer.update.Updater.download(app, u.release) { p -> set { it.copy(progress = p) } }
+                val problem = com.energiegemeinschaft.viewer.update.Updater.verify(app, file)
+                if (problem != null) {
+                    file.delete()
+                    set { it.copy(downloading = false, error = problem) }
+                } else {
+                    set { it.copy(downloading = false) }
+                    com.energiegemeinschaft.viewer.update.Updater.install(app, file)
+                }
+            } catch (e: Exception) {
+                set { it.copy(downloading = false, error = "Download fehlgeschlagen: ${e.userMessage()}") }
+            }
+        }
     }
 
     fun setWidgetSide(side: com.energiegemeinschaft.viewer.data.WidgetSide) {
@@ -254,7 +329,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         WidgetUpdater.cancel(getApplication())
         _state.update {
             UiState(configured = false, widgetSide = it.widgetSide, supplierCt = it.supplierCt,
-                feedInCt = it.feedInCt, notifications = it.notifications, region = it.region)
+                feedInCt = it.feedInCt, notifications = it.notifications, region = it.region,
+                updateCheck = it.updateCheck, update = it.update)
         }
     }
 
