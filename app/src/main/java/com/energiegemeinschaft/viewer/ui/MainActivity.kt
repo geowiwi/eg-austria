@@ -46,8 +46,10 @@ class MainActivity : ComponentActivity() {
 
     /** Login link opened from the mail or shared to the app. */
     private fun handleLink(intent: android.content.Intent?) {
-        val text = intent?.dataString ?: intent?.getStringExtra(android.content.Intent.EXTRA_TEXT) ?: return
-        if (intent?.action == android.content.Intent.ACTION_SEND) vm.loginWithSharedLink(text) else vm.loginWithLink(text)
+        // Reopened from "recent apps": Android hands over the old link again; it was already used.
+        if (intent == null || intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val text = intent.dataString ?: intent.getStringExtra(android.content.Intent.EXTRA_TEXT) ?: return
+        if (intent.action == android.content.Intent.ACTION_SEND) vm.loginWithSharedLink(text) else vm.loginWithLink(text)
     }
 }
 

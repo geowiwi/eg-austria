@@ -1,5 +1,9 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Beim Öffnen über „Zuletzt verwendet“ wird ein früher geteilter Anmeldelink nicht nochmal verarbeitet
+
 ## 1.0.1
 
 - Updates in der App: neue Versionen auf GitHub werden angezeigt (auf Wunsch auch als Benachrichtigung) und nach Bestätigung installiert; die APK wird vorher auf denselben Signaturschlüssel geprüft. Abschaltbar unter Einstellungen.
