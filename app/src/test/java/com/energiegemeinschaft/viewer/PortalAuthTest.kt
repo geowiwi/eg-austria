@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PortalAuthTest {
-    private val jwt = "aaa.bbb_c-d.eee"
+    private val jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl_x-1"
 
     @Test fun plain_link() =
         assertEquals(jwt, PortalAuth.extractLoginToken("https://portal.eg-austria.at/login?token=$jwt"))
@@ -17,6 +17,16 @@ class PortalAuthTest {
     @Test fun wrapped_safelink() =
         assertEquals(jwt, PortalAuth.extractLoginToken(
             "https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fportal.eg-austria.at%2Flogin%3Ftoken%3D$jwt&data=x"))
+
+    @Test fun opaque_token_and_encoded_chars() {
+        assertEquals("Ab3_xY9-kLmN0pQrS7tU", PortalAuth.extractLoginToken("https://portal.eg-austria.at/login?token=Ab3_xY9-kLmN0pQrS7tU"))
+        assertEquals("abc+def/ghi=jkl0123456", PortalAuth.extractLoginToken("https://portal.eg-austria.at/login?loginHint=a%40b.at&token=abc%2Bdef%2Fghi%3Djkl0123456#x"))
+        assertNull(PortalAuth.extractLoginToken("https://tracker.example.com/click?token=abcdefghijklmnopqrstuvwxyz"))
+    }
+
+    @Test fun link_in_html() =
+        assertEquals(jwt, PortalAuth.extractLoginToken(
+            "<meta http-equiv=\"refresh\" content=\"0;url=https://portal.eg-austria.at/login?token=$jwt\">"))
 
     @Test fun not_a_link() {
         assertNull(PortalAuth.extractLoginToken("Einkaufsliste: Milch"))

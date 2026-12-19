@@ -56,7 +56,7 @@ class PortalAuth(private val baseUrl: String = PortalApi.BASE_URL) {
         repeat(MAX_HOPS) {
             extractLoginToken(url)?.let { return@withContext it }
             val u = runCatching { URL(url) }.getOrNull() ?: return@withContext null
-            if (u.protocol != "https") return@withContext null
+            if (u.protocol != "https" && u.protocol != "http") return@withContext null
             val conn = (u.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 instanceFollowRedirects = false
@@ -67,13 +67,31 @@ class PortalAuth(private val baseUrl: String = PortalApi.BASE_URL) {
             try {
                 val status = runCatching { conn.responseCode }.getOrNull() ?: return@withContext null
                 val next = conn.getHeaderField("Location")
-                if (status !in 300..399 || next.isNullOrBlank()) return@withContext null
-                url = URL(u, next).toString()
+                if (status in 300..399 && !next.isNullOrBlank()) {
+                    url = URL(u, next).toString()
+                } else if (status in 200..299) {
+                    // Some trackers answer with a page that forwards by meta refresh or script.
+                    val body = conn.inputStream.use { String(it.readNBytesCompat(256 * 1024)) }
+                    return@withContext extractLoginToken(body.replace("&amp;", "&"))
+                } else {
+                    return@withContext null
+                }
             } finally {
                 conn.disconnect()
             }
         }
         extractLoginToken(url)
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (out.size() < max) {
+            val n = read(buf, 0, minOf(buf.size, max - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     private class Response(val body: String, val cookies: Map<String, String>)
@@ -123,14 +141,22 @@ class PortalAuth(private val baseUrl: String = PortalApi.BASE_URL) {
 
     companion object {
         const val COOKIE = "portal.jwtToken"
-        private val JWT = Regex("""token=([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)""")
+        private val PORTAL_LINK = Regex("""https?://portal\.eg-austria\.at/[^\s"'<>]*""", RegexOption.IGNORE_CASE)
+        private val TOKEN_PARAM = Regex("""[?&]token=([^&#\s"'<>]+)""")
 
-        /** Finds the login token in a pasted/shared link, also inside wrapped (URL-encoded) links. */
+        /**
+         * Finds the login token in a pasted/shared link, also inside wrapped (URL-encoded) links.
+         * The portal takes the `token` parameter as it is, so no particular format is assumed.
+         */
         fun extractLoginToken(text: String?): String? {
-            if (text.isNullOrBlank() || !text.contains("eg-austria.at", ignoreCase = true) && !text.contains("token=")) return null
+            if (text.isNullOrBlank()) return null
             var t: String = text
             repeat(3) {
-                JWT.find(t)?.let { return it.groupValues[1] }
+                for (m in PORTAL_LINK.findAll(t)) {
+                    val raw = TOKEN_PARAM.find(m.value)?.groupValues?.get(1) ?: continue
+                    val token = runCatching { URLDecoder.decode(raw, "UTF-8") }.getOrDefault(raw).trim()
+                    if (token.length >= 16) return token
+                }
                 t = runCatching { URLDecoder.decode(t, "UTF-8") }.getOrDefault(t)
             }
             return null

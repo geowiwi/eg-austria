@@ -16,8 +16,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Raise versionCode with every release, otherwise Android refuses the update.
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
 
     // Release signing: keystore.properties in the project root (not in git), see keystore.properties.example.

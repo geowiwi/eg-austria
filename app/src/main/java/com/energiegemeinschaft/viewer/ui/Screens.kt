@@ -79,6 +79,13 @@ fun SetupScreen(state: SetupState, vm: AppViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // Errors go first, so they are visible without scrolling on small screens.
+        state.error?.let {
+            Card(Modifier.fillMaxWidth()) {
+                Text(it, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.background(MaterialTheme.colorScheme.errorContainer).padding(16.dp).fillMaxWidth())
+            }
+        }
         AppLogo()
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -89,7 +96,6 @@ fun SetupScreen(state: SetupState, vm: AppViewModel) {
                     state.step == SetupStep.LINK_SENT -> LinkStep(state, vm) { clipboard.getText()?.text }
                     else -> TokenStep(state, vm)
                 }
-                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             }
         }
         Text(
