@@ -545,18 +545,21 @@ private fun UpdatesCard(enabled: Boolean, onChange: (Boolean) -> Unit, onCheckNo
 /** Shown above every screen while a newer version is available. */
 @Composable
 fun UpdateBanner(u: UpdateUi, onInstall: () -> Unit, onLater: () -> Unit) {
-    var showNotes by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(
             Modifier.background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Version ${u.release.version} verfügbar", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            val notes = u.release.notes.lineSequence().map { it.trim() }
-                .filter { it.startsWith("- ") || it.startsWith("* ") }.map { "• " + it.drop(2) }.take(6).joinToString("\n")
-            if (notes.isNotBlank()) {
-                if (showNotes) Text(notes, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                else TextButton(onClick = { showNotes = true }, contentPadding = PaddingValues(0.dp)) { Text("Was ist neu?") }
+            // Shown right away: a few plain sentences, so everyone sees what the update brings.
+            val notes = com.energiegemeinschaft.viewer.update.Updater.shortNotes(u.release.notes)
+            if (notes.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                notes.forEach { line ->
+                    Row {
+                        Text("•  ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(line, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                }
             }
             u.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             if (u.downloading) {

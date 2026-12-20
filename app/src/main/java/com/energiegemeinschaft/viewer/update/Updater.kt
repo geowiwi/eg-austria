@@ -77,6 +77,27 @@ object Updater {
         )
     }
 
+    /**
+     * The short "what's new" list for the update hint: the bullet points of the release notes'
+     * section whose heading starts with "Neu" (else of the whole text), without Markdown and
+     * without technical lines such as checksums.
+     */
+    fun shortNotes(body: String, max: Int = 5): List<String> {
+        val lines = body.lines().map { it.trim() }
+        val start = lines.indexOfFirst { it.startsWith("#") && it.trimStart('#').trim().startsWith("Neu", ignoreCase = true) }
+        val section = if (start < 0) lines else lines.drop(start + 1).takeWhile { !it.startsWith("#") }
+        return section
+            .filter { it.startsWith("- ") || it.startsWith("* ") || it.startsWith("• ") }
+            .map { plain(it.drop(2)) }
+            .filter { it.isNotBlank() && !it.contains("SHA-256", ignoreCase = true) }
+            .take(max)
+    }
+
+    private val LINK = Regex("""\[([^\]]+)]\([^)]*\)""")
+
+    private fun plain(s: String): String =
+        LINK.replace(s) { it.groupValues[1] }.replace("**", "").replace("__", "").replace("`", "").trim()
+
     /** "1.0.10" > "1.0.9"; text after "-" (e.g. "-debug") is ignored. */
     fun isNewer(remote: String, local: String = BuildConfig.VERSION_NAME): Boolean {
         fun parts(v: String) = v.removePrefix("v").substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }

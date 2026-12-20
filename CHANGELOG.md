@@ -1,11 +1,14 @@
 # Änderungen
 
+<!-- In einfacher Sprache und kurz: die ersten 5 Punkte einer Version erscheinen im Update-Hinweis der App (Abschnitt „### Neu“ der Release-Notizen). -->
+
 ## Unveröffentlicht
 
-- Neu laden während eines laufenden Abrufs zeigt keinen Fehler „Job was cancelled“ mehr; Abmelden bricht laufende Abrufe ab, damit keine alten Daten in der neuen Anmeldung landen
-- Alle Abrufe der App teilen sich die Drosselung auf höchstens eine Anfrage pro Sekunde (bisher galt sie je Bildschirm)
-- Anschlussleistung: gesicherte Leistung immer aus den zwei höchsten Spitzen; Anzeige ohne „,0“ (z. B. „15 kW“)
-- Demo-Modus: keine Benachrichtigungen zu erfundenen Abrechnungen; Demo-Spitzen fest im Jahr 2026
+- Update-Hinweis zeigt gleich, was neu ist
+- Keine falsche Fehlermeldung mehr beim Neuladen
+- Nach dem Abmelden keine alten Zahlen mehr
+- Schonender zum Portal, die Auswertung lädt dafür etwas länger
+- Kleinigkeiten bei Anzeige und Demo-Modus
 
 ## 1.1.0
 

@@ -25,6 +25,30 @@ class UpdaterTest {
         assertNull(Updater.parse(release("v1.0.2", pre = true)))
     }
 
+    @Test fun short_notes_from_neu_section_without_markdown() {
+        val body = """
+            ### Neu
+            - Auswertung: **Anschlussleistung ab 2027** – mit `Tipp`
+            - Mehr dazu im [Forum](https://example.com/t/1)
+
+            ### Installation
+            - eg-austria-1.1.0.apk herunterladen
+
+            ### Prüfsummen
+            - APK SHA-256: `3337a8bb`
+        """.trimIndent()
+        assertEquals(
+            listOf("Auswertung: Anschlussleistung ab 2027 – mit Tipp", "Mehr dazu im Forum"),
+            Updater.shortNotes(body),
+        )
+    }
+
+    @Test fun short_notes_without_heading_skip_checksums_and_stop_at_five() {
+        val body = (1..7).joinToString("\n") { "- Punkt $it" } + "\n- APK SHA-256: `abc`"
+        assertEquals((1..5).map { "Punkt $it" }, Updater.shortNotes(body))
+        assertEquals(emptyList<String>(), Updater.shortNotes("Nur Text, keine Liste"))
+    }
+
     @Test fun version_compare() {
         assertTrue(Updater.isNewer("1.0.1", "1.0.0"))
         assertTrue(Updater.isNewer("v1.0.10", "1.0.9"))
