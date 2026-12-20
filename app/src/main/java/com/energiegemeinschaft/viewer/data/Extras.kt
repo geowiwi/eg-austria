@@ -18,9 +18,11 @@ object PowerRule {
     /** Last day on which a peak still counts. */
     val DEADLINE: LocalDate = LocalDate.of(2026, 12, 31)
 
-    /** What the 2026 peaks so far secure; null without any peak. */
-    fun secured(peaks: List<PowerPeak>): Double? =
-        if (peaks.isEmpty()) null else max(MIN_KW, peaks.sumOf { it.kilowatts } / peaks.size)
+    /** What the 2026 peaks so far secure (average of the two highest); null without any peak. */
+    fun secured(peaks: List<PowerPeak>): Double? {
+        val top = peaks.sortedByDescending { it.kilowatts }.take(2)
+        return if (top.isEmpty()) null else max(MIN_KW, top.sumOf { it.kilowatts } / top.size)
+    }
 
     data class Tip(
         val securedNow: Double,

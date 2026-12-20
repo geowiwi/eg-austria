@@ -1,5 +1,12 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Neu laden während eines laufenden Abrufs zeigt keinen Fehler „Job was cancelled“ mehr; Abmelden bricht laufende Abrufe ab, damit keine alten Daten in der neuen Anmeldung landen
+- Alle Abrufe der App teilen sich die Drosselung auf höchstens eine Anfrage pro Sekunde (bisher galt sie je Bildschirm)
+- Anschlussleistung: gesicherte Leistung immer aus den zwei höchsten Spitzen; Anzeige ohne „,0“ (z. B. „15 kW“)
+- Demo-Modus: keine Benachrichtigungen zu erfundenen Abrechnungen; Demo-Spitzen fest im Jahr 2026
+
 ## 1.1.0
 
 - Auswertung: **Anschlussleistung ab 2027** – die zwei höchsten Viertelstunden-Spitzen beim Bezug 2026 und die daraus gesicherte Leistung, mit dem Dezember-Tipp aus dem Portal (bis 31.12.2026)

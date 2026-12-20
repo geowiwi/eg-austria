@@ -11,7 +11,7 @@ import java.net.URLDecoder
 /**
  * The portal's e-mail login, done natively:
  *
- * 1. [sendLink] – the portal mails a login link (`/login?token=…`, valid ~1 h).
+ * 1. [sendLink] – the portal mails a login link (`/login#t=…`, older mails `/login?token=…`; valid ~1 h).
  * 2. [startSession] – the link token is exchanged for the session cookie `portal.jwtToken`.
  * 3. [createApiToken] – with that session, a personal read token (`ecapi_…`, 1 year) is created.
  * 4. [endSession] – the short-lived browser session is closed again.
@@ -49,7 +49,7 @@ class PortalAuth(private val baseUrl: String = PortalApi.BASE_URL) {
 
     /**
      * For a shared link without token: follows redirects (e.g. click tracking of the mail service)
-     * until a portal login link appears. Only https, no cookies, at most [MAX_HOPS] steps.
+     * until a portal login link appears. Only http(s), no cookies, at most [MAX_HOPS] steps.
      */
     suspend fun resolveLoginToken(text: String?): String? = withContext(Dispatchers.IO) {
         var url = firstUrl(text) ?: return@withContext null

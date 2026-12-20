@@ -114,7 +114,8 @@ class WidgetWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }.getOrElse { store.read()?.window }
             store.write(WidgetSnapshot(summary, if (summary == null) "Noch keine Daten vom Netzbetreiber" else null, window))
             EnergyWidget.refresh(ctx)
-            runCatching { Notifier.check(ctx, repo.settings, source, summary?.through, today) }
+            // Demo data are invented: no "new bill" or "no data" notices for them.
+            if (!repo.isDemo) runCatching { Notifier.check(ctx, repo.settings, source, summary?.through, today) }
             Result.success()
         } catch (e: PortalException.Unauthorized) {
             store.setError("Anmeldung abgelaufen – App öffnen")

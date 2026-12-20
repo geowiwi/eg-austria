@@ -23,10 +23,11 @@ sealed class PortalException(message: String) : Exception(message) {
  * Read-only client for the member portal API.
  *
  * Authenticates with a personal API token (prefix `ecapi_`), sent as `Authorization: Bearer`.
- * Requests are spaced by [MIN_INTERVAL_MS] to stay gentle on the portal.
+ * Requests of one instance are spaced by [MIN_INTERVAL_MS] to stay gentle on the portal;
+ * the app shares one instance per token (see Repository).
  */
 class PortalApi(
-    private val token: String,
+    val token: String,
     private val baseUrl: String = BASE_URL,
 ) {
     private val lock = Mutex()

@@ -49,7 +49,7 @@ Voraussetzung: Android 8.0 oder neuer.
 
 ## Anmeldung und Datenschutz
 
-- E-Mail-Adresse eingeben, Link aus der Portal-Mail antippen. Die App legt sich damit einen eigenen API-Zugang (`EG Austria inoffiziell (Gerät)`, 1 Jahr gültig) an; im Portal jederzeit widerrufbar.
+- E-Mail-Adresse eingeben, den Link aus der Portal-Mail antippen oder per „Teilen“ an die App schicken. Die App legt sich damit einen eigenen API-Zugang (`EG Austria inoffiziell (Gerät)`, 1 Jahr gültig) an; im Portal jederzeit widerrufbar.
 - Alternativ einen im Portal erstellten API-Token einfügen.
 - Der Zugang wird mit einem Schlüssel aus dem Android Keystore verschlüsselt gespeichert und ist vom Backup ausgenommen.
 - Die App spricht mit `portal.eg-austria.at` und, für die Update-Prüfung, mit GitHub (`api.github.com`, Download über `github.com`). Kein eigener Server, kein Tracking, keine Werbung, keine Analyse-Bibliotheken.
@@ -62,7 +62,7 @@ Voraussetzung: Android 8.0 oder neuer.
 | Login-Link anfordern / Sitzung / API-Token | `POST /v1/portal/portal-session/send-link`, `…/start`, `…/token`, `…/end` |
 | Mitglieder | `GET /v1/portal/portal-session` |
 | Zählpunkte & Gemeinschaften | `GET /v1/portal/member/{id}/metering-point` |
-| Verbrauch/Erzeugung | `GET /v1/portal/member/{id}/analysis-data?aggregation=Hour\|Day\|Month&startDate&endDate&energyCommunityIds&mpIds` |
+| Verbrauch/Erzeugung | `GET /v1/portal/member/{id}/analysis-data?aggregation=FifteenMinutes\|Hour\|Day\|Month&startDate&endDate&energyCommunityIds&mpIds` |
 | Abrechnung | `GET /v1/portal/member/{id}/billing/transactions` |
 | Kommende Abrechnung | `GET /v1/portal/member/{id}/billing/pending-invoices` |
 | Leistungsspitzen 2026 | `GET /v1/portal/member/{id}/analysis-data/power-peaks-2026` |

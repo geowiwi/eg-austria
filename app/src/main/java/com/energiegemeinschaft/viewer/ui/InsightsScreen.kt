@@ -391,8 +391,8 @@ private fun dayList(days: List<LocalDate>, f: DateTimeFormatter) =
 
 // ---- 6: connection power from 2027 --------------------------------------------
 
-private fun kw(v: Double) =
-    (if (v == Math.floor(v)) v.toLong().toString() else "%.1f".format(java.util.Locale.GERMANY, v)) + " kW"
+/** "14,9 kW", "15 kW" (no ",0", also when 14.96 rounds up). */
+internal fun kw(v: Double) = "%.1f".format(java.util.Locale.GERMANY, v).removeSuffix(",0") + " kW"
 
 @Composable
 private fun PowerPeaksCard(list: List<PowerPeaks>, factors: List<PartFactorHistory>, today: LocalDate) {

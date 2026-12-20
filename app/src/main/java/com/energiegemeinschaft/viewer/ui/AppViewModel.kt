@@ -24,6 +24,7 @@ import com.energiegemeinschaft.viewer.data.Repository
 import com.energiegemeinschaft.viewer.data.Transaction
 import com.energiegemeinschaft.viewer.widget.WidgetUpdater
 import kotlinx.coroutines.Job
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -96,11 +97,25 @@ data class InsightsData(
 
 private const val UPDATE_INTERVAL_MS = 12 * 60 * 60 * 1000L
 
+/**
+ * Like [runCatching], but lets [CancellationException] through: a load that was cancelled
+ * (refresh, logout) must end quietly instead of showing "Job was cancelled" as an error.
+ */
+internal inline fun <T> attempt(block: () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Throwable) {
+    Result.failure(e)
+}
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(app)
     private val _state = MutableStateFlow(UiState(configured = repo.isConfigured))
     val state: StateFlow<UiState> = _state
     private var analysisJob: Job? = null
+    private var transactionsJob: Job? = null
+    private var insightsJob: Job? = null
     private var pendingToken: String? = null
     private val auth = PortalAuth()
 
@@ -135,7 +150,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun checkForUpdate(manual: Boolean = true) {
         viewModelScope.launch {
-            val r = runCatching { com.energiegemeinschaft.viewer.update.Updater.latest() }
+            val r = attempt { com.energiegemeinschaft.viewer.update.Updater.latest() }
             r.onSuccess { release ->
                 repo.settings.lastUpdateCheck = System.currentTimeMillis()
                 repo.settings.latestRelease = release?.toJson()
@@ -255,7 +270,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         _state.update { it.copy(setup = it.setup.copy(busy = true, error = null)) }
         viewModelScope.launch {
-            val token = runCatching { auth.resolveLoginToken(url) }.getOrNull()
+            val token = attempt { auth.resolveLoginToken(url) }.getOrNull()
             _state.update { it.copy(setup = it.setup.copy(busy = false)) }
             if (token != null) startLogin(token) else showNoLink(text)
         }
@@ -330,6 +345,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun logout() {
+        // Loads still running for the old login must not write into the new state.
+        analysisJob?.cancel(); transactionsJob?.cancel(); insightsJob?.cancel()
         repo.logout()
         WidgetUpdater.cancel(getApplication())
         _state.update {
@@ -363,8 +380,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Auswertung ----------------------------------------------------------
 
-    private var insightsJob: Job? = null
-
     /** Loads hourly (4 weeks), monthly (2 years) and daily (60 days) data once. */
     fun loadInsights(force: Boolean = false) {
         val current = _state.value.insights
@@ -372,11 +387,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         insightsJob?.cancel()
         _state.update { it.copy(insights = Load.Loading) }
         insightsJob = viewModelScope.launch {
-            val result = runCatching {
+            val result = attempt {
                 val src = repo.source()
                 val today = LocalDate.now(VIENNA)
                 // Quarter hours where the portal has them (exact night boundaries), else hours.
-                val hourly = runCatching { src.range(today.minusDays(28), today, Aggregation.FIFTEEN_MINUTES) }
+                val hourly = attempt { src.range(today.minusDays(28), today, Aggregation.FIFTEEN_MINUTES) }
                     .getOrNull()?.takeIf { q -> (q.consumption + q.generation).any { (it.total ?: 0.0) > 0.0 } }
                     ?: src.range(today.minusDays(28), today, Aggregation.HOUR)
                 val monthly = src.range(today.withDayOfMonth(1).minusMonths(23), today, Aggregation.MONTH)
@@ -395,10 +410,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(insights = result.toLoad()) }
             // Smaller extras one after another, so the portal sees at most one request at a time.
             _state.update { it.copy(powerPeaks = Load.Loading) }
-            val peaks = runCatching { repo.source().powerPeaks() }
+            val peaks = attempt { repo.source().powerPeaks() }
             _state.update { it.copy(powerPeaks = peaks.toLoad()) }
             _state.update { it.copy(partFactors = Load.Loading) }
-            val factors = runCatching { repo.source().partFactors() }
+            val factors = attempt { repo.source().partFactors() }
             _state.update { it.copy(partFactors = factors.toLoad()) }
         }
     }
@@ -425,7 +440,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val period = _state.value.period
         _state.update { it.copy(analysis = Load.Loading) }
         analysisJob = viewModelScope.launch {
-            val result = runCatching { repo.source().analysis(period) }
+            val result = attempt { repo.source().analysis(period) }
             _state.update { s ->
                 if (s.period != period) s else s.copy(analysis = result.toLoad())
             }
@@ -433,11 +448,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadTransactions() {
+        transactionsJob?.cancel()
         _state.update { it.copy(transactions = Load.Loading) }
-        viewModelScope.launch {
-            val result = runCatching { repo.source().transactions() }
+        transactionsJob = viewModelScope.launch {
+            val result = attempt { repo.source().transactions() }
             _state.update { it.copy(transactions = result.toLoad()) }
-            val pending = runCatching { repo.source().pendingInvoices() }
+            val pending = attempt { repo.source().pendingInvoices() }
             _state.update { it.copy(pending = pending.toLoad()) }
         }
     }

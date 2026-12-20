@@ -29,15 +29,22 @@ class Repository(context: Context) {
         val token = settings.token ?: error("Kein Token")
         if (token == DEMO_TOKEN) return DemoSource
         val selection = settings.selection ?: error("Kein Mitglied gewählt")
-        return PortalSource(PortalApi(token), selection)
+        return PortalSource(api(token), selection)
     }
 
+    private var cachedApi: PortalApi? = null
+
+    /** One client per token, so all loads share its spacing of the requests. */
+    @Synchronized
+    private fun api(token: String): PortalApi =
+        cachedApi?.takeIf { it.token == token } ?: PortalApi(token).also { cachedApi = it }
+
     /** Checks the token and returns the members it can see. */
-    suspend fun members(token: String): List<Member> = PortalApi(token).session().members
+    suspend fun members(token: String): List<Member> = api(token).session().members
 
     /** Stores token + member and derives the community / metering point IDs. */
     suspend fun connect(token: String, member: Member): List<Location> {
-        val locations = PortalApi(token).locations(member.id)
+        val locations = api(token).locations(member.id)
         val mps = locations.flatMap { it.meteringPoints }
         val communities = mps.flatMap { mp -> mp.activations.map { it.communityId } }.distinct().sorted()
         if (mps.isEmpty() || communities.isEmpty()) {
@@ -55,7 +62,10 @@ class Repository(context: Context) {
         settings.memberLabel = "Demo-Modus"
     }
 
-    fun logout() = settings.clear()
+    fun logout() {
+        settings.clear()
+        synchronized(this) { cachedApi = null }
+    }
 
     private class PortalSource(private val api: PortalApi, private val selection: Selection) : EnergySource {
         override suspend fun analysis(period: Period) =
@@ -179,7 +189,7 @@ object DemoSource : EnergySource {
     }
 
     override suspend fun powerPeaks(): List<PowerPeaks> {
-        val year = LocalDate.now(VIENNA).year
+        val year = 2026   // the portal's peaks are those of 2026
         fun at(m: Int, d: Int, h: Int, min: Int) = LocalDate.of(year, m, d).atTime(h, min).atZone(VIENNA).toInstant()
         return listOf(
             PowerPeaks(1, LocalDate.of(year, 1, 1).atStartOfDay(VIENNA).toInstant(),
