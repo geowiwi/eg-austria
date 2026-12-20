@@ -13,6 +13,10 @@ interface EnergySource {
     suspend fun range(start: LocalDate, end: LocalDate, aggregation: Aggregation): Analysis
     suspend fun daily(start: LocalDate, end: LocalDate): Analysis = range(start, end, Aggregation.DAY)
     suspend fun transactions(): List<Transaction>
+    suspend fun pendingInvoices(): PendingInvoices
+    suspend fun powerPeaks(): List<PowerPeaks>
+    /** Part factor history for every metering point and community of the last 90 days. */
+    suspend fun partFactors(): List<PartFactorHistory>
 }
 
 class Repository(context: Context) {
@@ -61,6 +65,30 @@ class Repository(context: Context) {
             api.analysis(selection, aggregation, start, end)
 
         override suspend fun transactions() = api.transactions(selection.memberId)
+
+        override suspend fun pendingInvoices() = api.pendingInvoices(selection.memberId)
+
+        override suspend fun powerPeaks() = api.powerPeaks(selection.memberId)
+
+        override suspend fun partFactors(): List<PartFactorHistory> {
+            val since = LocalDate.now(VIENNA).minusDays(90)
+            val mps = api.locations(selection.memberId).flatMap { it.meteringPoints }
+                .filter { it.id in selection.meteringPointIds }
+            return mps.flatMap { mp ->
+                mp.activations.filter { it.end == null || !it.end.isBefore(since) }
+                    .distinctBy { it.communityId }
+                    .map { a ->
+                        PartFactorHistory(
+                            meteringPointId = mp.id,
+                            meteringPointName = mp.name,
+                            direction = mp.direction,
+                            communityId = a.communityId,
+                            communityName = a.communityName,
+                            changes = api.partFactorChanges(selection.memberId, mp.id, a.communityId),
+                        )
+                    }
+            }
+        }
     }
 
     companion object {
@@ -138,6 +166,52 @@ object DemoSource : EnergySource {
             consumption = cons,
             generation = gen,
         )
+    }
+
+    override suspend fun pendingInvoices(): PendingInvoices {
+        val now = java.time.YearMonth.now(VIENNA)
+        val items = listOf(
+            PendingInvoice(now, "EnergyInvoice", -1.85, complete = false, sufficient = true),
+            PendingInvoice(now.minusMonths(1), "EnergyInvoice", -3.40, complete = true, sufficient = true),
+            PendingInvoice(now.minusMonths(2), "EnergyInvoice", 6.20, complete = true, sufficient = true),
+        )
+        return PendingInvoices(items.sumOf { it.amount }, items)
+    }
+
+    override suspend fun powerPeaks(): List<PowerPeaks> {
+        val year = LocalDate.now(VIENNA).year
+        fun at(m: Int, d: Int, h: Int, min: Int) = LocalDate.of(year, m, d).atTime(h, min).atZone(VIENNA).toInstant()
+        return listOf(
+            PowerPeaks(1, LocalDate.of(year, 1, 1).atStartOfDay(VIENNA).toInstant(),
+                listOf(PowerPeak(at(2, 12, 18, 15), 12.4), PowerPeak(at(11, 20, 7, 30), 9.8))),
+        )
+    }
+
+    override suspend fun partFactors(): List<PartFactorHistory> {
+        val today = LocalDate.now(VIENNA)
+        fun noise(day: LocalDate, salt: Double): Double {
+            val x = sin(day.toEpochDay() * 78.233 + salt) * 43758.5453
+            return x - kotlin.math.floor(x)
+        }
+        // 50/50 until 45 days ago, then a new split almost every day.
+        fun history(salt: Double): List<Pair<LocalDate, Double>> = buildList {
+            add(today.minusDays(120) to 50.0)
+            var d = today.minusDays(45)
+            while (!d.isAfter(today)) {
+                if (noise(d, salt + 7) > 0.25) add(d to (35 + (noise(d, salt) * 35).toInt()).toDouble())
+                d = d.plusDays(1)
+            }
+        }
+        fun changes(h: List<Pair<LocalDate, Double>>, other: Boolean) = h.mapIndexed { i, (begin, f) ->
+            PartFactorChange(begin, h.getOrNull(i + 1)?.first?.minusDays(1), if (other) 100 - f else f)
+        }
+        return listOf(Direction.CONSUMPTION to 1, Direction.GENERATION to 2).flatMap { (dir, id) ->
+            val h = history(id.toDouble())
+            listOf(
+                PartFactorHistory(id, null, dir, 1, "Regional-Paket (Demo-EEG)", changes(h, other = false)),
+                PartFactorHistory(id, null, dir, 2, "Österreich-Paket (Demo-BEG)", changes(h, other = true)),
+            )
+        }
     }
 
     override suspend fun transactions(): List<Transaction> {

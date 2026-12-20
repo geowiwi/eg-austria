@@ -96,6 +96,39 @@ object Parser {
         )
     }.sortedByDescending { it.date }
 
+    fun pendingInvoices(raw: String): PendingInvoices {
+        val o = JSONObject(raw)
+        val items = (o.optJSONArray("pendingInvoices") ?: throw ApiChangedException("pending-invoices: Liste fehlt"))
+            .objects().map {
+                PendingInvoice(
+                    month = java.time.YearMonth.parse(it.getString("yearMonth").take(7)),
+                    type = it.optString("type", ""),
+                    amount = it.getDouble("amount"),
+                    complete = it.optBoolean("isDataComplete", true),
+                    sufficient = it.optBoolean("isSufficient", true),
+                )
+            }.sortedByDescending { it.month }
+        return PendingInvoices(o.optDoubleOrNull("totalAmount") ?: items.sumOf { it.amount }, items)
+    }
+
+    fun powerPeaks(raw: String): List<PowerPeaks> = JSONArray(raw).objects().map { mp ->
+        PowerPeaks(
+            meteringPointId = mp.getInt("memberMeteringpointId"),
+            since = mp.optStringOrNull("firstValueAt")?.let(::parseInstant),
+            peaks = (mp.optJSONArray("peaks") ?: JSONArray()).objects()
+                .map { PowerPeak(parseInstant(it.getString("at")), it.getDouble("kilowatts")) }
+                .sortedByDescending { it.kilowatts },
+        )
+    }
+
+    fun partFactorChanges(raw: String): List<PartFactorChange> = JSONArray(raw).objects().map {
+        PartFactorChange(
+            begin = LocalDate.parse(it.getString("begin").take(10)),
+            end = it.optStringOrNull("end")?.let { e -> LocalDate.parse(e.take(10)) },
+            factor = it.getDouble("partFactor"),
+        )
+    }.sortedBy { it.begin }
+
     /** `detail` / `message` of an RFC 7807 error body, if any. */
     fun errorDetail(raw: String?): String? = runCatching {
         val o = JSONObject(raw ?: return null)

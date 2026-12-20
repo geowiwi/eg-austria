@@ -57,6 +57,20 @@ class PortalApi(
     suspend fun transactions(member: String): List<Transaction> =
         Parser.transactions(get("/v1/portal/member/${member.checkId()}/billing/transactions"))
 
+    suspend fun pendingInvoices(member: String): PendingInvoices =
+        Parser.pendingInvoices(get("/v1/portal/member/${member.checkId()}/billing/pending-invoices"))
+
+    suspend fun powerPeaks(member: String): List<PowerPeaks> =
+        Parser.powerPeaks(get("/v1/portal/member/${member.checkId()}/analysis-data/power-peaks-2026"))
+
+    suspend fun partFactorChanges(member: String, meteringPointId: Int, communityId: Int): List<PartFactorChange> =
+        Parser.partFactorChanges(
+            get(
+                "/v1/portal/member/${member.checkId()}/metering-point/$meteringPointId/part-factor-changes",
+                listOf("energyCommunityId" to communityId.toString()),
+            )
+        )
+
     private suspend fun get(path: String, query: List<Pair<String, String>> = emptyList()): String =
         lock.withLock {
             val wait = lastRequest + MIN_INTERVAL_MS - System.currentTimeMillis()

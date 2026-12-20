@@ -34,6 +34,10 @@ import com.energiegemeinschaft.viewer.data.DayProfile
 import com.energiegemeinschaft.viewer.data.Direction
 import com.energiegemeinschaft.viewer.data.Insights
 import com.energiegemeinschaft.viewer.data.MonthStat
+import com.energiegemeinschaft.viewer.data.PartFactorHistory
+import com.energiegemeinschaft.viewer.data.PartFactors
+import com.energiegemeinschaft.viewer.data.PowerPeaks
+import com.energiegemeinschaft.viewer.data.PowerRule
 import com.energiegemeinschaft.viewer.data.Region
 import com.energiegemeinschaft.viewer.data.Sun
 import androidx.compose.material3.DropdownMenu
@@ -58,10 +62,17 @@ fun InsightsScreen(state: UiState, vm: AppViewModel) {
             null, Load.Loading -> Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             is Load.Failed -> ErrorCard(i.message, i.authProblem, onRetry = { vm.loadInsights(force = true) }, onLogout = vm::logout)
             is Load.Ok -> {
+                val today = LocalDate.now(VIENNA)
+                val peaks = (state.powerPeaks as? Load.Ok)?.value?.filter { it.peaks.isNotEmpty() }.orEmpty()
+                val factors = (state.partFactors as? Load.Ok)?.value.orEmpty()
+                val urgent = !today.isAfter(PowerRule.DEADLINE)
+                if (urgent && peaks.isNotEmpty()) PowerPeaksCard(peaks, factors, today)
                 ProfileCard(i.value.profile, i.value.window, i.value.hasGeneration)
                 SavingsCard(i.value.months, state.supplierCt, state.feedInCt, i.value.hasGeneration, vm::setPrices)
                 if (i.value.hasGeneration) NightCard(i.value, state.region, state.feedInCt, vm::setRegion)
+                if (factors.isNotEmpty()) PartFactorCard(factors, today)
                 TrendCard(i.value.months, i.value.hasGeneration)
+                if (!urgent && peaks.isNotEmpty()) PowerPeaksCard(peaks, factors, today)
                 HealthCard(i.value.health)
             }
         }
@@ -377,3 +388,115 @@ private fun HealthCard(h: DataHealth) {
 
 private fun dayList(days: List<LocalDate>, f: DateTimeFormatter) =
     days.take(6).joinToString(", ") { it.format(f) } + if (days.size > 6) " …" else ""
+
+// ---- 6: connection power from 2027 --------------------------------------------
+
+private fun kw(v: Double) =
+    (if (v == Math.floor(v)) v.toLong().toString() else "%.1f".format(java.util.Locale.GERMANY, v)) + " kW"
+
+@Composable
+private fun PowerPeaksCard(list: List<PowerPeaks>, factors: List<PartFactorHistory>, today: LocalDate) {
+    val f = DateTimeFormatter.ofPattern("EE d.M.yyyy 'um' HH:mm 'Uhr'", Period.DE)
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Overline("Anschlussleistung ab 2027")
+            list.forEachIndexed { index, mp ->
+                if (list.size > 1) {
+                    val name = factors.firstOrNull { it.meteringPointId == mp.meteringPointId }?.meteringPointName
+                    Text(name ?: "Zählpunkt ${index + 1}", style = MaterialTheme.typography.titleSmall)
+                }
+                val secured = PowerRule.secured(mp.peaks) ?: return@forEachIndexed
+                Text("Gesichert: ${kw(secured)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Ab 2027 hat jeder Anschluss mindestens ${kw(PowerRule.MIN_KW)}. Darüber zählt der Durchschnitt " +
+                        "deiner zwei höchsten Viertelstunden-Spitzen beim Bezug 2026:",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                mp.peaks.take(2).forEach {
+                    Text("• ${kw(it.kilowatts)} am ${it.at.atZone(VIENNA).format(f)}", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (!today.isAfter(PowerRule.DEADLINE)) {
+                    val tip = PowerRule.tip(mp.peaks)
+                    if (tip != null && tip.euros > 0) {
+                        Text(
+                            "Tipp bis 31.12.: Eine Viertelstunde mit ${kw(tip.examplePeak)} im Dezember " +
+                                "(E-Auto, Herd und Wärmepumpe gleichzeitig) würde ${kw(tip.securedThen)} sichern. " +
+                                "Mehr Leistung kostet ab 2027 voraussichtlich ${PowerRule.EUR_PER_KW.toInt()} € je kW, " +
+                                "das wären bis zu ${tip.euros} €.",
+                            style = MaterialTheme.typography.bodyMedium, color = Series.consumptionText,
+                        )
+                    }
+                }
+            }
+            Text(
+                "Regel, Preis und Berechnung wie im Mitgliederportal (Stand 16.12.2026).",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+// ---- 7: participation factor ------------------------------------------------------
+
+@Composable
+private fun PartFactorCard(all: List<PartFactorHistory>, today: LocalDate) {
+    val directions = all.map { it.direction }.distinct().sortedBy { it.ordinal }
+    var dir by rememberSaveable { mutableStateOf(directions.first()) }
+    val f = DateTimeFormatter.ofPattern("d.M.")
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Overline("Teilnahmefaktor")
+            Text("Wie dein Zählpunkt aufgeteilt ist", style = MaterialTheme.typography.titleMedium)
+            if (directions.size > 1) DirectionToggle(dir) { dir = it }
+            val mpId = all.firstOrNull { it.direction == dir }?.meteringPointId ?: return@Column
+            val hs = all.filter { it.meteringPointId == mpId }
+            Text(
+                "Der Teilnahmefaktor legt fest, welcher Anteil deines " +
+                    (if (dir == Direction.GENERATION) "erzeugten" else "bezogenen") + " Stroms welcher Gemeinschaft zugeordnet wird.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            val colors = listOf(Series.generationCommunity, Series.consumptionGrid)
+            hs.forEachIndexed { i, h ->
+                val now = PartFactors.onDay(h.changes, today)
+                val since = PartFactors.currentSince(h.changes, today)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Legend(colors.getOrElse(i) { Series.consumptionCommunity }.first, h.shortName) }
+                    Text(
+                        (now?.let(::pct) ?: "–") + (since?.let { " seit ${it.format(f)}" } ?: ""),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            val next = hs.mapNotNull { h -> PartFactors.upcoming(h.changes, today)?.let { h to it } }
+            if (next.isNotEmpty()) {
+                Text(
+                    "Ab ${next.first().second.begin.format(f)}: " + next.joinToString(", ") { (h, c) -> "${h.shortName} ${pct(c.factor)}" },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            val changes = hs.maxOf { PartFactors.changesIn(it.changes, today, 30) }
+            if (changes > 0) {
+                val days = (29 downTo 0).map { today.minusDays(it.toLong()) }
+                val dayF = DateTimeFormatter.ofPattern("EE d.M.", Period.DE)
+                StackedBarChart(
+                    days.map { d ->
+                        val values = hs.map { PartFactors.onDay(it.changes, d) }
+                        Bar(
+                            d.dayOfMonth.toString(), values.getOrNull(0), values.getOrNull(1),
+                            "${d.format(dayF)}: " + hs.zip(values).joinToString(", ") { (h, v) -> "${h.shortName} ${v?.let(::pct) ?: "–"}" },
+                        )
+                    },
+                    colors[0], colors[1],
+                )
+            }
+            Text(
+                when (changes) {
+                    0 -> "In den letzten 30 Tagen unverändert."
+                    1 -> "1 Änderung in den letzten 30 Tagen."
+                    else -> "$changes Änderungen in den letzten 30 Tagen."
+                },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

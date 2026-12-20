@@ -67,6 +67,11 @@ data class UiState(
     val updateCheck: Boolean = true,
     /** A newer version on GitHub that the user has not dismissed. */
     val update: UpdateUi? = null,
+    /** Open months not yet invoiced; null/failed hides the card. */
+    val pending: Load<com.energiegemeinschaft.viewer.data.PendingInvoices>? = null,
+    /** Loaded with the Auswertung tab; failed hides the card. */
+    val powerPeaks: Load<List<com.energiegemeinschaft.viewer.data.PowerPeaks>>? = null,
+    val partFactors: Load<List<com.energiegemeinschaft.viewer.data.PartFactorHistory>>? = null,
 )
 
 data class UpdateUi(
@@ -388,6 +393,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             _state.update { it.copy(insights = result.toLoad()) }
+            // Smaller extras one after another, so the portal sees at most one request at a time.
+            _state.update { it.copy(powerPeaks = Load.Loading) }
+            val peaks = runCatching { repo.source().powerPeaks() }
+            _state.update { it.copy(powerPeaks = peaks.toLoad()) }
+            _state.update { it.copy(partFactors = Load.Loading) }
+            val factors = runCatching { repo.source().partFactors() }
+            _state.update { it.copy(partFactors = factors.toLoad()) }
         }
     }
 
@@ -425,6 +437,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = runCatching { repo.source().transactions() }
             _state.update { it.copy(transactions = result.toLoad()) }
+            val pending = runCatching { repo.source().pendingInvoices() }
+            _state.update { it.copy(pending = pending.toLoad()) }
         }
     }
 

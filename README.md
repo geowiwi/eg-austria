@@ -13,7 +13,9 @@ Android-App, die die Daten deiner Energiegemeinschaft aus dem Mitgliederportal v
   - *Nachteinspeisung:* Einspeisung zwischen Sonnenunter- und -aufgang (z. B. aus dem Speicher), auf die Viertelstunde genau und für dein Bundesland berechnet; Anteil an die Gemeinschaft nachts vs. tagsüber, beste Stunde
   - *12-Monats-Trend* mit Vorjahresvergleich
   - *Datenqualität:* Verzögerung, fehlende Tage, vorläufige Werte des Netzbetreibers
-- **Geld:** Buchungen aus der Abrechnung
+  - *Teilnahmefaktor:* aktuelle Aufteilung des Zählpunkts auf die Gemeinschaften und Verlauf der letzten 30 Tage
+  - *Anschlussleistung ab 2027:* die zwei höchsten Viertelstunden-Spitzen 2026 und die daraus gesicherte Leistung, berechnet wie im Portal
+- **Geld:** kommende Abrechnung (offene Monate, vorläufig oder fertig) und Buchungen aus der Abrechnung
 - **Widget:** laufender Monat bis zum letzten Tag mit Daten, Vergleich zum Vormonat, Bezug/Einspeisung per Tippen umschaltbar, beste Uhrzeit
 - **Benachrichtigungen** (optional): neue Abrechnung, mehrere Tage ohne Daten, neue App-Version
 - **Updates** aus den GitHub-Releases, mit Bestätigung installieren
@@ -62,8 +64,11 @@ Voraussetzung: Android 8.0 oder neuer.
 | Zählpunkte & Gemeinschaften | `GET /v1/portal/member/{id}/metering-point` |
 | Verbrauch/Erzeugung | `GET /v1/portal/member/{id}/analysis-data?aggregation=Hour\|Day\|Month&startDate&endDate&energyCommunityIds&mpIds` |
 | Abrechnung | `GET /v1/portal/member/{id}/billing/transactions` |
+| Kommende Abrechnung | `GET /v1/portal/member/{id}/billing/pending-invoices` |
+| Leistungsspitzen 2026 | `GET /v1/portal/member/{id}/analysis-data/power-peaks-2026` |
+| Teilnahmefaktor-Verlauf | `GET /v1/portal/member/{id}/metering-point/{mpId}/part-factor-changes?energyCommunityId` |
 
-Die API ist von EG Austria nicht als stabil zugesagt. Feldnamen nach der Home-Assistant-Integration [magicdude4eva/ha-eg-austria](https://github.com/magicdude4eva/ha-eg-austria).
+Die API ist von EG Austria nicht als stabil zugesagt. Ideen für weitere Auswertungen: [docs/IDEEN.md](docs/IDEEN.md). Feldnamen nach der Home-Assistant-Integration [magicdude4eva/ha-eg-austria](https://github.com/magicdude4eva/ha-eg-austria).
 
 ## Bauen
 

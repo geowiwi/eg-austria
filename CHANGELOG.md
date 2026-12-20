@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.1.0
+
+- Auswertung: **Anschlussleistung ab 2027** – die zwei höchsten Viertelstunden-Spitzen beim Bezug 2026 und die daraus gesicherte Leistung, mit dem Dezember-Tipp aus dem Portal (bis 31.12.2026)
+- Auswertung: **Teilnahmefaktor** – aktuelle Aufteilung jedes Zählpunkts auf die Gemeinschaften, bereits geplante Änderungen und Verlauf der letzten 30 Tage
+- Geld: **Kommende Abrechnung** – offene Monate mit Betrag, Hinweis bei noch unvollständigen Daten und Summe
+- Fehlen diese Daten im Portal, blendet die App die jeweilige Karte einfach aus
+
 ## 1.0.3
 
 - Anmeldelinks im neuen Format des Portals (`/login#t=…`) werden erkannt. Das war die Ursache für „Kein Anmeldelink erkannt (erhalten: https://portal.eg-austria.at/login)“. Ältere Links mit `?token=` funktionieren weiter.

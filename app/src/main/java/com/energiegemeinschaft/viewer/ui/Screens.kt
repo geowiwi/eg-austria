@@ -385,15 +385,19 @@ fun MoneyScreen(state: UiState, vm: AppViewModel, onExport: () -> Unit) {
     when (val t = state.transactions) {
         Load.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         is Load.Failed -> Column(Modifier.padding(16.dp)) { ErrorCard(t.message, t.authProblem, vm::refresh, vm::logout) }
-        is Load.Ok -> TransactionList(t.value, onExport)
+        is Load.Ok -> TransactionList(t.value, (state.pending as? Load.Ok)?.value, onExport)
     }
 }
 
 @Composable
-private fun TransactionList(list: List<Transaction>, onExport: () -> Unit) {
+private fun TransactionList(list: List<Transaction>, pending: com.energiegemeinschaft.viewer.data.PendingInvoices?, onExport: () -> Unit) {
     val credit = list.filter { it.amount > 0 }.sumOf { it.amount }
     val debit = list.filter { it.amount < 0 }.sumOf { it.amount }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+        if (pending != null) item {
+            PendingCard(pending)
+            Spacer(Modifier.height(8.dp))
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard("Gutschriften", eur(credit), "gesamt", Modifier.weight(1f))
@@ -419,6 +423,49 @@ private fun TransactionList(list: List<Transaction>, onExport: () -> Unit) {
                 },
             )
             HorizontalDivider()
+        }
+    }
+}
+
+@Composable
+private fun PendingCard(p: com.energiegemeinschaft.viewer.data.PendingInvoices) {
+    val monthF = DateTimeFormatter.ofPattern("MMMM yyyy", Period.DE)
+    Card {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Overline("Kommende Abrechnung")
+            if (p.items.isEmpty()) {
+                Text("Keine offenen Abrechnungen.", style = MaterialTheme.typography.bodyMedium)
+                return@Column
+            }
+            p.items.forEach { inv ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            inv.month.format(monthF) + if (inv.isMembershipFee) " · Mitgliedsbeitrag" else "",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        val note = when {
+                            !inv.complete -> "vorläufig – Energiedaten noch nicht komplett"
+                            inv.amount < 0 && !inv.sufficient -> "Deckung des Verrechnungskontos zu gering"
+                            inv.amount > 0 -> "wird deinem Verrechnungskonto gutgeschrieben"
+                            else -> "vom Verrechnungskonto gedeckt"
+                        }
+                        Text(note, style = MaterialTheme.typography.bodySmall,
+                            color = if (inv.amount < 0 && !inv.sufficient) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(eur(inv.amount), fontWeight = FontWeight.SemiBold,
+                        color = if (inv.amount >= 0) Series.generationText else MaterialTheme.colorScheme.error)
+                }
+            }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth()) {
+                Text("Summe", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(eur(p.total), fontWeight = FontWeight.SemiBold,
+                    color = if (p.total >= 0) Series.generationText else MaterialTheme.colorScheme.error)
+            }
+            Text("Wird erst mit der nächsten Abrechnung gebucht.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

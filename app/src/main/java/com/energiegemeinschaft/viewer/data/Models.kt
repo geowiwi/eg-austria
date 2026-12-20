@@ -72,3 +72,39 @@ data class Transaction(
 
 /** IDs needed for analysis requests, derived from the metering points. */
 data class Selection(val memberId: String, val communityIds: List<Int>, val meteringPointIds: List<Int>)
+
+/** One open, not yet invoiced month (`billing/pending-invoices`). Positive = credit to the member. */
+data class PendingInvoice(
+    val month: java.time.YearMonth,
+    val type: String,
+    val amount: Double,
+    /** False while the grid operator's data for the month are incomplete: the amount still changes. */
+    val complete: Boolean,
+    /** False when the clearing account does not cover a charge. */
+    val sufficient: Boolean,
+) {
+    val isMembershipFee: Boolean get() = type.contains("Membership", ignoreCase = true)
+}
+
+data class PendingInvoices(val total: Double, val items: List<PendingInvoice>)
+
+/** One quarter-hour peak of drawn power (`analysis-data/power-peaks-2026`). */
+data class PowerPeak(val at: Instant, val kilowatts: Double)
+
+data class PowerPeaks(val meteringPointId: Int, val since: Instant?, val peaks: List<PowerPeak>)
+
+/** A participation factor (0..100 %) valid from [begin] to [end] (inclusive, null = open). */
+data class PartFactorChange(val begin: LocalDate, val end: LocalDate?, val factor: Double)
+
+/** How one metering point's share in one community changed over time. */
+data class PartFactorHistory(
+    val meteringPointId: Int,
+    val meteringPointName: String?,
+    val direction: Direction,
+    val communityId: Int,
+    val communityName: String,
+    val changes: List<PartFactorChange>,
+) {
+    /** "Regional-Paket (EEG …)" → "Regional-Paket". */
+    val shortName: String get() = communityName.substringBefore(" (").ifBlank { communityName }
+}
