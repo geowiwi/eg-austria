@@ -2,7 +2,7 @@
 
 <!-- In einfacher Sprache und kurz: die ersten 5 Punkte einer Version erscheinen im Update-Hinweis der App (Abschnitt „### Neu“ der Release-Notizen). -->
 
-## Unveröffentlicht
+## 1.1.1
 
 - Update-Hinweis zeigt gleich, was neu ist
 - Keine falsche Fehlermeldung mehr beim Neuladen
